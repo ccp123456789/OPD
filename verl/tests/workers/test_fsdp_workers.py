@@ -12,10 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
+from types import SimpleNamespace
 
+import pytest
+import torch
+import torch.nn.functional as F
 from omegaconf import OmegaConf
 
-from verl.workers.fsdp_workers import ActorRolloutRefWorker
+from verl.workers.fsdp_workers import ActorRolloutRefWorker, RewardModelWorker
 
 
 def test_actor_rollout_ref_worker_actor_ref_model():
@@ -75,3 +79,34 @@ def test_actor_rollout_ref_worker_actor_ref_model():
 
     model_config = actor_rollout_ref_worker.ref_module_fsdp._fsdp_wrapped_module.config
     assert model_config.hidden_size == 896
+
+
+@pytest.mark.parametrize("shape", [(7, 19), (2, 5, 19)])
+def test_reward_model_teacher_entropy_is_chunked_and_matches_reference(monkeypatch, shape):
+    worker = SimpleNamespace(config={"teacher_entropy_chunk_size": 2})
+    logits = torch.randn(*shape, dtype=torch.bfloat16)
+    observed_chunk_rows = []
+    original_log_softmax = F.log_softmax
+
+    def recording_log_softmax(value, *args, **kwargs):
+        observed_chunk_rows.append(value.reshape(-1, value.shape[-1]).shape[0])
+        return original_log_softmax(value, *args, **kwargs)
+
+    monkeypatch.setattr(F, "log_softmax", recording_log_softmax)
+    actual = RewardModelWorker._compute_entropy_safe(worker, logits)
+    reference_log_probs = original_log_softmax(logits.float(), dim=-1)
+    reference = -(reference_log_probs.exp() * reference_log_probs).sum(dim=-1)
+
+    assert actual.shape == logits.shape[:-1]
+    assert actual.dtype == torch.float32
+    assert max(observed_chunk_rows) <= 2
+    torch.testing.assert_close(actual, reference, rtol=1e-5, atol=1e-5)
+
+
+@pytest.mark.parametrize("chunk_size", [0, -1, True])
+def test_reward_model_teacher_entropy_rejects_invalid_chunks(chunk_size):
+    worker = SimpleNamespace(config={})
+    logits = torch.randn(2, 7)
+
+    with pytest.raises(ValueError, match="positive integer"):
+        RewardModelWorker._compute_entropy_safe(worker, logits, chunk_size=chunk_size)

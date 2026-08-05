@@ -1,0 +1,29 @@
+budget:
+  name: smoke
+
+hardware:
+  # The smoke global batch is four, so use four workers for teacher-free runs.
+  standalone_actor_gpus_per_node: 4
+  sft:
+    gpus_per_node: 4
+
+data:
+  train_max_samples: 8
+  # Real validation, deliberately capped so the multi-turn smoke remains fast.
+  eval_max_samples: 8
+
+training:
+  global_batch_size: 4
+  ppo_mini_batch_size: 4
+  total_steps: 2
+  total_epochs: 1
+  save_freq: 1
+  test_freq: 1
+  checkpoint:
+    max_to_keep: 2
+
+optimizer:
+  warmup_steps: 0
+
+rollout:
+  n: 2

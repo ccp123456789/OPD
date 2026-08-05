@@ -132,7 +132,13 @@ class NaiveRewardManager(AbstractRewardManager):
             print(f"Now we are using rm_scores!")
             if return_dict:
                 reward_extra_keys = data.meta_info.get("reward_extra_keys", [])
-                reward_extra_info = {key: data.non_tensor_batch[key] for key in reward_extra_keys}
+                # Keep diagnostics returned by the rule-based scorer even when a
+                # model-based reward (for example an OPD teacher) supplies the
+                # tensor used for optimization.  Replacing the dictionary here
+                # used to discard useful task metrics such as execution
+                # accuracy, SQL validity, and empty-gold coverage.
+                for key in reward_extra_keys:
+                    reward_extra_info[key] = data.non_tensor_batch[key]
                 reward_extra_info["true_reward_score"] = reward_tensor
                 if self.enable_format_reward:
                     print("Format mask has been added to reward_extra_info!")

@@ -18,6 +18,7 @@ import os
 import random
 from abc import ABC, abstractmethod
 from typing import Any, Optional
+from uuid import uuid4
 
 import hydra
 import numpy as np
@@ -105,8 +106,14 @@ class AsyncLLMServerManager:
             TokenOutput: token output
         """
         server = self._choose_server(request_id)
+        # ``request_id`` identifies the whole trajectory for sticky routing,
+        # but inference engines require a fresh request id for every generate
+        # call.  Reusing a completed vLLM request id on the second tool turn can
+        # yield an empty response.  Keep the trajectory key only in this
+        # manager and send a unique backend id per turn.
+        backend_request_id = f"{request_id}-{uuid4().hex}"
         output = await server.generate.remote(
-            request_id=request_id,
+            request_id=backend_request_id,
             prompt_ids=prompt_ids,
             sampling_params=sampling_params,
             image_data=image_data,
@@ -291,12 +298,17 @@ class AgentLoopWorkerBase:
                 self.processor.chat_template = self.config.actor_rollout_ref.model.custom_chat_template
             self.tokenizer.chat_template = self.config.actor_rollout_ref.model.custom_chat_template
 
-        self.reward_manager_worker = RewardManagerWorker.options(
-            scheduling_strategy=ray.util.scheduling_strategies.NodeAffinitySchedulingStrategy(
-                node_id=ray.get_runtime_context().get_node_id(),
-                soft=False,
-            ),
-        ).remote(self.config, self.reward_router_address)
+        self.compute_reward_in_agent_loop = self.config.actor_rollout_ref.rollout.agent.get(
+            "compute_reward_in_agent_loop", True
+        )
+        self.reward_manager_worker = None
+        if self.compute_reward_in_agent_loop:
+            self.reward_manager_worker = RewardManagerWorker.options(
+                scheduling_strategy=ray.util.scheduling_strategies.NodeAffinitySchedulingStrategy(
+                    node_id=ray.get_runtime_context().get_node_id(),
+                    soft=False,
+                ),
+            ).remote(self.config, self.reward_router_address)
 
         trace_config = self.config.actor_rollout_ref.rollout.get("trace", {})
         RolloutTraceConfig.init(
@@ -495,10 +507,21 @@ class AgentLoopWorkerBase:
                 position_ids = torch.cat((text_position_ids, vision_position_ids), dim=1)  # (1, 4, seq_length)
             else:
                 position_ids = compute_position_id_with_mask(attention_mask)  # (1, seq_len)
-            enable_async_reward = (
-                self.reward_router_address is not None and self.config.reward_model.enable_resource_pool
-            ) or not self.config.reward_model.enable
+            # Some algorithms must compute rewards in the outer trainer after
+            # the complete rollout batch is assembled.  In particular, OPD
+            # uses ``reward_model`` as a token-distillation Teacher rather than
+            # a scalar reward server, and ROPD needs all sibling rollouts for a
+            # group-level judge.  Let those recipes explicitly suppress this
+            # per-trajectory shortcut; the default remains upstream-compatible.
+            enable_async_reward = self.compute_reward_in_agent_loop and (
+                (
+                    self.reward_router_address is not None
+                    and self.config.reward_model.enable_resource_pool
+                )
+                or not self.config.reward_model.enable
+            )
             if output.reward_score is None and enable_async_reward:
+                assert self.reward_manager_worker is not None
                 batch = TensorDict(
                     {
                         "prompts": prompt_output["input_ids"],  # [1, prompt_length]
@@ -670,7 +693,14 @@ class AgentLoopManager:
         self.worker_group = worker_group
         self.reward_model_manager = None
         self.reward_router_address = None
-        if self.config.reward_model.enable and self.config.reward_model.enable_resource_pool:
+        compute_reward_in_agent_loop = self.config.actor_rollout_ref.rollout.agent.get(
+            "compute_reward_in_agent_loop", True
+        )
+        if (
+            compute_reward_in_agent_loop
+            and self.config.reward_model.enable
+            and self.config.reward_model.enable_resource_pool
+        ):
             from verl.experimental.reward import RewardModelManager
 
             self.reward_model_manager = RewardModelManager(config.reward_model, rm_wg)

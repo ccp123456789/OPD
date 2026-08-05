@@ -15,7 +15,13 @@
 
 from msgspec import field
 from packaging import version as vs
-from vllm.lora.models import LoRAModel
+
+# vLLM >= 0.20 renamed vllm.lora.models -> vllm.lora.lora_model
+try:
+    from vllm.lora.lora_model import LoRAModel
+except ImportError:  # pragma: no cover - older vLLM
+    from vllm.lora.models import LoRAModel
+
 from vllm.lora.request import LoRARequest
 from vllm.lora.utils import get_adapter_absolute_path
 from vllm.lora.worker_manager import LRUCacheWorkerLoRAManager
@@ -26,6 +32,11 @@ from verl.third_party.vllm import get_version
 class TensorLoRARequest(LoRARequest):
     peft_config: dict = field(default=None)
     lora_tensors: dict = field(default=None)
+
+
+def _lora_extra_vocab_size(lora_config) -> int:
+    """vLLM <0.20 used lora_extra_vocab_size; 0.20+ dropped the field (always 0)."""
+    return int(getattr(lora_config, "lora_extra_vocab_size", 0) or 0)
 
 
 class VLLMHijack:
@@ -43,17 +54,21 @@ class VLLMHijack:
             try:
                 supported_lora_modules = self._adapter_manager.supported_lora_modules
                 packed_modules_mapping = self._adapter_manager.packed_modules_mapping
-                expected_lora_modules: list[str] = []
+                expected_lora_lst: list[str] = []
                 for module in supported_lora_modules:
                     if module in packed_modules_mapping:
-                        expected_lora_modules.extend(packed_modules_mapping[module])
+                        expected_lora_lst.extend(packed_modules_mapping[module])
                     else:
-                        expected_lora_modules.append(module)
+                        expected_lora_lst.append(module)
+                    if module == "experts":
+                        expected_lora_lst.append(module)
+                expected_lora_modules = set(expected_lora_lst)
 
-                expected_lora_modules = list(set(expected_lora_modules))
-
-                lora_tensors = None
                 from vllm.lora.peft_helper import PEFTHelper
+
+                model = self._adapter_manager.model
+                hf_to_vllm_mapper = getattr(model, "hf_to_vllm_mapper", None)
+                lora_skip_prefixes = getattr(model, "lora_skip_prefixes", None)
 
                 if isinstance(lora_request, TensorLoRARequest):
                     peft_config = lora_request.peft_config
@@ -61,53 +76,74 @@ class VLLMHijack:
                     peft_helper = PEFTHelper.from_dict(peft_config)
                 else:
                     lora_path = get_adapter_absolute_path(lora_request.lora_path)
-
-                    peft_helper = PEFTHelper.from_local_dir(lora_path, self.max_position_embeddings)
+                    peft_helper = PEFTHelper.from_local_dir(
+                        lora_path,
+                        self.max_position_embeddings,
+                        getattr(lora_request, "tensorizer_config_dict", None),
+                    )
 
                 # Validates the LoRA configuration against requirements before
                 # loading weights, throwing an exception if validation fails.
                 peft_helper.validate_legal(self.lora_config)
 
-                # For some models like Qwen2VL, we need to use hf_to_vllm_mapper
-                # to ensure correct loading of lora weights.
-                model = self._adapter_manager.model
-                hf_to_vllm_mapper = None
-                if hasattr(model, "hf_to_vllm_mapper") and model.hf_to_vllm_mapper is not None:
-                    hf_to_vllm_mapper = model.hf_to_vllm_mapper
+                # vLLM 0.20+ from_lora_tensors / from_local_checkpoint dropped
+                # embedding_modules and target_embedding_padding in favor of
+                # model_vocab_size. Keep a fallback for older wheels.
+                common_kwargs = {
+                    "peft_helper": peft_helper,
+                    "device": "cpu",
+                    "dtype": self.lora_config.lora_dtype,
+                    "weights_mapper": hf_to_vllm_mapper,
+                }
 
                 if isinstance(lora_request, TensorLoRARequest):
-                    lora = self._lora_model_cls.from_lora_tensors(
-                        lora_model_id=lora_request.lora_int_id,
-                        tensors=lora_tensors,
-                        peft_helper=peft_helper,
-                        device="cpu",
-                        dtype=self.lora_config.lora_dtype,
-                        embeddings=None,
-                        target_embedding_padding=self.vocab_size + self.lora_config.lora_extra_vocab_size,
-                        embedding_modules=self.embedding_modules,
-                        embedding_padding_modules=self.embedding_padding_modules,
-                        weights_mapper=hf_to_vllm_mapper,
-                    )
+                    try:
+                        lora = self._lora_model_cls.from_lora_tensors(
+                            lora_model_id=lora_request.lora_int_id,
+                            tensors=lora_tensors,
+                            model_vocab_size=self.vocab_size,
+                            skip_prefixes=lora_skip_prefixes,
+                            **common_kwargs,
+                        )
+                    except TypeError:
+                        lora = self._lora_model_cls.from_lora_tensors(
+                            lora_model_id=lora_request.lora_int_id,
+                            tensors=lora_tensors,
+                            embeddings=None,
+                            target_embedding_padding=self.vocab_size + _lora_extra_vocab_size(self.lora_config),
+                            embedding_modules=self.embedding_modules,
+                            embedding_padding_modules=self.embedding_padding_modules,
+                            **common_kwargs,
+                        )
                 else:
-                    lora = self._lora_model_cls.from_local_checkpoint(
-                        lora_path,
-                        expected_lora_modules,
-                        peft_helper=peft_helper,
-                        lora_model_id=lora_request.lora_int_id,
-                        device="cpu",
-                        dtype=self.lora_config.lora_dtype,
-                        target_embedding_padding=self.vocab_size + self.lora_config.lora_extra_vocab_size,
-                        embedding_modules=self.embedding_modules,
-                        embedding_padding_modules=self.embedding_padding_modules,
-                        weights_mapper=hf_to_vllm_mapper,
-                    )
+                    try:
+                        lora = self._lora_model_cls.from_local_checkpoint(
+                            lora_path,
+                            expected_lora_modules,
+                            lora_model_id=lora_request.lora_int_id,
+                            model_vocab_size=self.vocab_size,
+                            tensorizer_config_dict=getattr(lora_request, "tensorizer_config_dict", None),
+                            skip_prefixes=lora_skip_prefixes,
+                            **common_kwargs,
+                        )
+                    except TypeError:
+                        lora = self._lora_model_cls.from_local_checkpoint(
+                            lora_path,
+                            expected_lora_modules,
+                            lora_model_id=lora_request.lora_int_id,
+                            target_embedding_padding=self.vocab_size + _lora_extra_vocab_size(self.lora_config),
+                            embedding_modules=self.embedding_modules,
+                            embedding_padding_modules=self.embedding_padding_modules,
+                            **common_kwargs,
+                        )
             except Exception as e:
                 raise e
 
-            if lora.extra_vocab_size > self.lora_config.lora_extra_vocab_size:
+            extra_vocab = getattr(lora, "extra_vocab_size", 0) or 0
+            allowed_extra = _lora_extra_vocab_size(self.lora_config)
+            if extra_vocab > allowed_extra:
                 raise ValueError(
-                    f"LoRA added vocab size {lora.extra_vocab_size} is greater than lora_extra_vocab_size "
-                    f"{self.lora_config.lora_extra_vocab_size}."
+                    f"LoRA added vocab size {extra_vocab} is greater than lora_extra_vocab_size {allowed_extra}."
                 )
             return lora
 

@@ -43,3 +43,19 @@ class AbstractRewardManager(ABC):
         return_dict: bool = False,
     ) -> torch.Tensor | dict[str, Any]:
         pass
+
+    def _extract_reward_from_rm_scores(
+        self, data: DataProto, return_dict: bool = False
+    ) -> torch.Tensor | dict[str, Any] | None:
+        """Return rewards that were already computed by a reward model loop."""
+        if "rm_scores" not in data.batch.keys():
+            return None
+
+        if return_dict:
+            reward_extra_keys = data.meta_info.get("reward_extra_keys", [])
+            reward_extra_info = {key: data.non_tensor_batch[key] for key in reward_extra_keys}
+            return {
+                "reward_tensor": data.batch["rm_scores"],
+                "reward_extra_info": reward_extra_info,
+            }
+        return data.batch["rm_scores"]

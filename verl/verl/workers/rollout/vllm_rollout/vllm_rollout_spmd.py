@@ -621,10 +621,23 @@ class vLLMAsyncRollout(BaseRollout):
             else int(ray.get_runtime_context().get_accelerator_ids()[device_name][0])
         )
         self.vllm_config = all_kwargs[0]["vllm_config"]
+        if is_version_ge(pkg="vllm", minver="0.20.0"):
+            # Each hybrid Ray actor intentionally sees one assigned GPU while
+            # TP ranks are launched externally and connected through ZeroMQ.
+            # vLLM 0.20 validates that layout only when it is identified as an
+            # external launcher; the EngineCore keeps the custom executor on
+            # its own (separately serialized) VllmConfig copy.
+            self.vllm_config.parallel_config.distributed_executor_backend = "external_launcher"
         if self.lora_config:
             lora_dtype = getattr(torch, self.config.dtype)
             self.vllm_config.lora_config = LoRAConfig(lora_dtype=lora_dtype, **self.lora_config)
-        self.inference_engine = WorkerWrapperBase(vllm_config=self.vllm_config)
+        try:
+            self.inference_engine = WorkerWrapperBase(vllm_config=self.vllm_config)
+        except TypeError as exc:
+            if "unexpected keyword argument 'vllm_config'" not in str(exc):
+                raise
+            # vLLM 0.20 moved VllmConfig initialization into init_worker().
+            self.inference_engine = WorkerWrapperBase()
         self.inference_engine.init_worker(all_kwargs)
 
     def _load_model(self, *args, **kwargs):
@@ -639,7 +652,13 @@ class vLLMAsyncRollout(BaseRollout):
         elif method == "sleep" or method == "wake_up":
             raise ValueError("wake_up and sleep should not be called through ZeroMQ")
         else:
-            return self.inference_engine.execute_method(method, *args, **kwargs)
+            if hasattr(self.inference_engine, "execute_method"):
+                return self.inference_engine.execute_method(method, *args, **kwargs)
+            # vLLM 0.20 removed WorkerWrapperBase.execute_method; run_method
+            # retains the same string/bytes/callable dispatch contract.
+            from vllm.v1.serial_utils import run_method
+
+            return run_method(self.inference_engine, method, args, kwargs)
 
     async def resume(self, tags: list[str]):
         """Resume rollout weights or kv cache in GPU memory.

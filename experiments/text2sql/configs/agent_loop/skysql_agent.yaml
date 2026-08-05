@@ -1,0 +1,17 @@
+# Custom VeRL 0.7 AgentLoop registry entry for SkySQL text-tag interaction.
+#
+# Launchers should set:
+#   data.return_raw_chat=true
+#   actor_rollout_ref.rollout.mode=async
+#   actor_rollout_ref.rollout.agent.default_agent_loop=skysql_agent
+#   actor_rollout_ref.rollout.agent.agent_loop_config_path=<this file>
+#
+# Each sample must expose a relative `extra_info.db_path`. The loop reads the
+# database root and timeout from custom_reward_function.reward_kwargs, and the
+# maximum tool count from rollout.multi_turn.max_user_turns. This keeps one
+# source of truth for launcher overrides and container paths.
+- name: skysql_agent
+  _target_: experiments.text2sql.agent.skysql_agent_loop.SkySQLAgentLoop
+  max_result_rows: 50
+  max_result_bytes: 4096
+  max_sql_bytes: 65536

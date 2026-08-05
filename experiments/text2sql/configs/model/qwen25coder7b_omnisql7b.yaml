@@ -1,0 +1,24 @@
+model:
+  name: qwen25coder7b_omnisql7b
+  dtype: bfloat16
+  trust_remote_code: false
+  student:
+    name: qwen25coder7b
+    path: Qwen/Qwen2.5-Coder-7B-Instruct
+    source: huggingface
+  teacher:
+    name: omnisql7b
+    path: seeklhy/OmniSQL-7B
+    source: huggingface
+  compatibility:
+    tokenizer: exact
+    vocabulary: exact
+    chat_template: exact
+  # Disabled by default; OPD method enables LoRA to fit 7B hybrid on 32GB GPUs.
+  lora:
+    rank: 0
+    alpha: 16
+    target_modules: all-linear
+    load_format: safetensors
+    layered_summon: true
+

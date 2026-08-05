@@ -1803,27 +1803,39 @@ class RewardModelWorker(Worker, DistProfilerExtension):
             raise NotImplementedError(f"Unknown strategy: {config.strategy}")
         return reward_module
 
-    def _compute_entropy_safe(self, logits, chunk_size=4096):
+    def _compute_entropy_safe(self, logits, chunk_size=None):
         import torch.nn.functional as F
+
         # logits: [..., vocab_size]
         original_shape = logits.shape
         vocab_size = original_shape[-1]
-        
+
+        if chunk_size is None:
+            chunk_size = int(self.config.get("teacher_entropy_chunk_size", 64))
+        if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:
+            raise ValueError(f"teacher entropy chunk_size must be a positive integer, got {chunk_size!r}")
+
         # Flatten to [-1, vocab_size]
-        logits_flat = logits.view(-1, vocab_size)
-        
-        entropy_list = []
+        logits_flat = logits.reshape(-1, vocab_size)
+
+        # Teacher entropy is a no-grad diagnostic.  Compute it in small token
+        # chunks and reuse the probability buffer in-place.  The old 4096-row
+        # chunk required a single 2.32 GiB FP32 temporary for a 152k-token
+        # vocabulary, before accounting for exp/multiply temporaries.
+        entropy_flat = torch.empty(
+            logits_flat.size(0), dtype=torch.float32, device=logits_flat.device
+        )
         for i in range(0, logits_flat.size(0), chunk_size):
             chunk = logits_flat[i : i + chunk_size]
-            # using log_softmax is more numerically stable
-            log_probs = F.log_softmax(chunk, dim=-1)
+            # Force the diagnostic to FP32 for stable entropy values.  At the
+            # default 64 rows this uses about 37 MiB per vocabulary-sized
+            # buffer for SkyRL-SQL-7B instead of 2.32 GiB.
+            log_probs = F.log_softmax(chunk, dim=-1, dtype=torch.float32)
             probs = torch.exp(log_probs)
             # Entropy = -sum(p * log(p))
-            entropy = -torch.sum(probs * log_probs, dim=-1)
-            entropy_list.append(entropy)
-            
-        entropy_flat = torch.cat(entropy_list, dim=0)
-        
+            probs.mul_(log_probs)
+            entropy_flat[i : i + chunk.size(0)] = -torch.sum(probs, dim=-1)
+
         # Reshape back to original shape minus vocab dim
         return entropy_flat.view(original_shape[:-1])
 
@@ -2572,8 +2584,10 @@ class RewardModelWorker(Worker, DistProfilerExtension):
         # Get global_steps from meta_info
         global_steps = data.meta_info.get("global_steps", -1)
         is_plot = data.meta_info.get("is_plot", False)
-        # Compute teacher entropy every step for logging, but only plot every 10 steps
-        compute_entropy = True
+        # Teacher entropy is diagnostic-only: it is not used by OPD reward,
+        # advantage, or actor loss.  Keep it opt-in because a full-vocabulary
+        # entropy pass can otherwise dominate peak memory for long sequences.
+        compute_entropy = bool(self.config.get("compute_teacher_entropy", False))
 
         # Get response mask to identify valid (non-padded) response tokens
 

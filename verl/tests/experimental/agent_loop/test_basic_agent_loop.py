@@ -11,8 +11,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import asyncio
 import json
 import os
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -23,12 +25,49 @@ from transformers.utils import get_json_schema
 
 from tests.experimental.agent_loop.agent_utils import init_agent_loop_manager
 from verl.experimental.agent_loop import AgentLoopManager
-from verl.experimental.agent_loop.agent_loop import get_trajectory_info
+from verl.experimental.agent_loop.agent_loop import AsyncLLMServerManager, get_trajectory_info
 from verl.protocol import DataProto
 from verl.tools.base_tool import BaseTool, OpenAIFunctionToolSchema
 from verl.tools.schemas import ToolResponse
 from verl.trainer.ppo.reward import compute_reward, load_reward_manager
 from verl.utils import hf_tokenizer
+
+
+class _FakeRemoteGenerate:
+    def __init__(self, owner):
+        self.owner = owner
+
+    def remote(self, **kwargs):
+        self.owner.calls.append(kwargs)
+
+        async def result():
+            return SimpleNamespace(token_ids=[1], log_probs=None)
+
+        return result()
+
+
+class _FakeServerHandle:
+    def __init__(self):
+        self.calls = []
+        self.generate = _FakeRemoteGenerate(self)
+
+
+def test_async_manager_uses_sticky_server_but_unique_backend_request_ids():
+    server = _FakeServerHandle()
+    manager = AsyncLLMServerManager(config={}, server_handles=[server])
+
+    async def generate_twice():
+        kwargs = {"prompt_ids": [1, 2], "sampling_params": {}, "image_data": None}
+        await manager.generate("trajectory-1", **kwargs)
+        await manager.generate("trajectory-1", **kwargs)
+
+    asyncio.run(generate_twice())
+
+    assert len(manager.request_id_to_server) == 1
+    assert manager.request_id_to_server["trajectory-1"] is server
+    backend_ids = [call["request_id"] for call in server.calls]
+    assert backend_ids[0] != backend_ids[1]
+    assert all(request_id.startswith("trajectory-1-") for request_id in backend_ids)
 
 
 @pytest.fixture

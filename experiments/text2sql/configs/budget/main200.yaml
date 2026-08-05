@@ -1,0 +1,24 @@
+budget:
+  name: main200
+
+data:
+  train_max_samples: -1
+  eval_max_samples: -1
+
+training:
+  global_batch_size: 32
+  ppo_mini_batch_size: 32
+  # ~20 steps/epoch on 653-row train; keep epochs high so total_steps dominates.
+  total_steps: 200
+  total_epochs: 20
+  save_freq: 20
+  test_freq: 20
+  checkpoint:
+    # 200/20 = 10 checkpoints; keep all of them.
+    max_to_keep: 10
+
+optimizer:
+  warmup_steps: 20
+
+rollout:
+  n: 4

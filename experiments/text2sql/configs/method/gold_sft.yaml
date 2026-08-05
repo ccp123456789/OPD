@@ -1,0 +1,9 @@
+method:
+  name: gold_sft
+  backend: verl_sft
+  requires_teacher: false
+  uses_execution_reward: false
+  learning_rate: 1.0e-5
+  scheduler: cosine
+  assistant_only_loss: true
+

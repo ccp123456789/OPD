@@ -224,6 +224,11 @@ agent:
   #   max_terms: 6
   agent_loop_config_path: null
 
+  # Compute a scalar reward inside each asynchronous AgentLoop worker. Disable
+  # this when the outer trainer owns reward computation (for example OPD's
+  # token-level Teacher reward or ROPD's group-level judge pipeline).
+  compute_reward_in_agent_loop: True
+
   # custom async server configs
   custom_async_server:
 

@@ -1,0 +1,39 @@
+hardware:
+  name: rtx5090x8
+  nnodes: 1
+  total_gpus_per_node: 8
+  # OPD splits the host into Student/Teacher pools. ROPD uses the same split
+  # for Student and a separately launched local judge (or comparable accounting
+  # when the judge is a remote API).
+  actor_gpus_per_node: 4
+  # Teacher-free GRPO can use the whole host without changing global batch.
+  standalone_actor_gpus_per_node: 8
+  teacher_gpus_per_node: 4
+  cuda_visible_devices: "0,1,2,3,4,5,6,7"
+  # ROPD's local judge is launched independently on 4,5,6,7. Restrict the
+  # training process to this actor-only view so Ray cannot claim judge GPUs.
+  ropd_actor_cuda_visible_devices: "0,1,2,3"
+  actor:
+    tensor_parallel_size: 2
+    max_num_seqs: 16
+    # Leave headroom on each 32GB card for FSDP compute_log_prob / update
+    # after vLLM rollout (OOM was in actor_rollout_compute_log_prob softmax).
+    rollout_gpu_memory_utilization: 0.35
+    param_offload: true
+    optimizer_offload: true
+    gradient_checkpointing: true
+    activation_offload: true
+    use_remove_padding: true
+    use_torch_compile: false
+  teacher:
+    micro_batch_size_per_gpu: 1
+    param_offload: true
+    use_remove_padding: true
+    use_dynamic_batching: true
+  sft:
+    gpus_per_node: 8
+    strategy: fsdp
+    cpu_offload: true
+    offload_params: true
+    gradient_checkpointing: true
+    use_remove_padding: true

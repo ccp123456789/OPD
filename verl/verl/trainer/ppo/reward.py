@@ -27,6 +27,7 @@ from omegaconf import DictConfig
 
 from verl import DataProto
 from verl.utils.reward_score import default_compute_score
+from verl.utils.import_utils import load_extern_type
 from verl.utils.transferqueue_utils import tqbridge
 from verl.workers.reward_manager import get_reward_manager_cls
 from verl.workers.reward_manager.abstract import AbstractRewardManager, RawRewardFn
@@ -107,6 +108,44 @@ def get_custom_reward_fn(config: DictConfig) -> Optional[RawRewardFn]:
         return partial(_call_with_kwargs_async, raw_fn, reward_kwargs)
 
 
+def _resolve_reward_manager_cls(config: DictConfig) -> type[AbstractRewardManager]:
+    """Resolve either a registered or file-based reward manager.
+
+    Existing OPD configs continue to use ``reward_model.reward_manager``. An
+    algorithm config may instead provide the newer ``reward_manager`` mapping
+    used by ROPD:
+
+    .. code-block:: yaml
+
+        reward_manager:
+          source: importlib
+          name: RopdRewardManager
+          module:
+            path: algo/ropd/reward_manager.py
+    """
+    reward_manager_config = config.get("reward_manager")
+    if reward_manager_config is None:
+        reward_manager_name = config.reward_model.get("reward_manager", "naive")
+        return get_reward_manager_cls(reward_manager_name)
+
+    source = reward_manager_config.get("source", "register")
+    reward_manager_name = reward_manager_config.get("name", "naive")
+    if source == "register":
+        return get_reward_manager_cls(reward_manager_name)
+    if source == "importlib":
+        module_config = reward_manager_config.get("module") or {}
+        module_path = module_config.get("path")
+        if not module_path:
+            raise ValueError("reward_manager.module.path is required when source=importlib")
+        reward_manager_cls = load_extern_type(module_path, reward_manager_name)
+        if not issubclass(reward_manager_cls, AbstractRewardManager):
+            raise TypeError(
+                f"Custom reward manager {reward_manager_name!r} must inherit from AbstractRewardManager"
+            )
+        return reward_manager_cls
+    raise ValueError(f"Unsupported reward_manager.source: {source!r}")
+
+
 def load_reward_manager(
     config: DictConfig, tokenizer: Any, num_examine: int, **reward_kwargs: Any
 ) -> AbstractRewardManager:
@@ -128,16 +167,7 @@ def load_reward_manager(
     compute_score = get_custom_reward_fn(config)
     final_compute_score = compute_score
 
-    # The list of pre-defined reward managers are defined in `verl/workers/reward_manager/`:
-    # naive: NaiveRewardManager
-    # prime: PrimeRewardManager
-    # batch: BatchRewardManager
-    # dapo: DAPORewardManager
-    # Note(haibin.lin): For custom reward managers, please make sure they are imported and
-    # registered via `verl.workers.reward_manager.register`
-    # By default reward_manager is set to naive (NaiveRewardManager)
-    reward_manager_name = config.reward_model.get("reward_manager", "naive")
-    reward_manager_cls = get_reward_manager_cls(reward_manager_name)
+    reward_manager_cls = _resolve_reward_manager_cls(config)
 
     if compute_score is None:
         sandbox_config = config.reward_model.get("sandbox_fusion")

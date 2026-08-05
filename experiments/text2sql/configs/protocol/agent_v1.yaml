@@ -1,0 +1,57 @@
+protocol:
+  name: agent_v1
+  prompt_key: prompt
+  messages_key: messages
+  response_key: response
+  solution_tag: solution
+
+agent:
+  enabled: true
+  name: skysql_agent
+  config_path: experiments/text2sql/configs/agent_loop/skysql_agent.yaml
+  num_workers: 8
+  # The dataset is tiny and already local.  Extra DataLoader processes only
+  # duplicate the long schema prompts; on the 2-step end-to-end smoke this
+  # pushed host RAM above 90 GiB and one worker was killed during teardown.
+  dataloader_num_workers: 0
+  # Five database interactions plus one final answer generation, matching the
+  # SkySQL recipe in TIGER-AI-Lab/verl-tool.
+  max_tool_calls: 5
+  # Reward must be computed by the outer trainer.  Otherwise async VeRL would
+  # reuse rm_scores and bypass OPD's Teacher or ROPD's group-level judges.
+  compute_reward_in_agent_loop: false
+
+data:
+  train_path: data/skysql/agent_v1/train.parquet
+  eval_path: data/skysql/agent_v1/test_spider_dev.parquet
+  split_paths:
+    spider_dev: data/skysql/agent_v1/test_spider_dev.parquet
+    spider_test: data/skysql/agent_v1/test_spider_test.parquet
+    spider_dk: data/skysql/agent_v1/test_spider_dk.parquet
+    spider_realistic: data/skysql/agent_v1/test_spider_realistic.parquet
+    spider_syn: data/skysql/agent_v1/test_spider_syn.parquet
+  required_columns:
+    - data_source
+    - prompt
+    - messages
+    - response
+    - extra_info
+    - reward_model
+    - protocol
+    - agent_name
+
+sequence:
+  # The longest audited Qwen2.5 prompt is 4,719 tokens.  A 5,120-token prompt
+  # budget plus a 4,096-token complete action/observation trajectory stays at
+  # the existing 9,217-token per-GPU packing ceiling.
+  max_prompt_length: 5120
+  max_response_length: 4096
+  max_model_length: 9217
+  max_tokens_per_gpu: 9217
+
+rollout:
+  engine: vllm
+  mode: async
+
+reward:
+  function: compute_score_multiturn

@@ -1,0 +1,16 @@
+model:
+  name: qwen25coder3b
+  dtype: bfloat16
+  trust_remote_code: false
+  student:
+    name: qwen25coder3b
+    path: /models/Qwen/Qwen2.5-Coder-3B-Instruct
+    source: local
+  # Teacher-free profile for gold_sft / grpo_exec. OPD should use a paired
+  # model yaml (e.g. qwen25coder3b_skyrlsql7b) that declares teacher + compat.
+  lora:
+    rank: 0
+    alpha: 16
+    target_modules: all-linear
+    load_format: safetensors
+    layered_summon: true

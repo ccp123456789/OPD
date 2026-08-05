@@ -436,6 +436,65 @@ class RayPPOTrainer:
         except Exception as e:
             print(f"Warning: Could not set total_training_steps in config. Structure missing? Error: {e}")
 
+    def _ropd_teacher_provider(self) -> str | None:
+        reward_kwargs = self.config.reward_model.get("reward_kwargs", {})
+        ropd_config = reward_kwargs.get("ropd")
+        if ropd_config is None:
+            return None
+
+        teacher_config = ropd_config.get("teacher") or {}
+        if teacher_config.get("provider"):
+            return str(teacher_config["provider"])
+
+        provider_resolution = ropd_config.get("provider_resolution") or {}
+        overrides = provider_resolution.get("overrides") or {}
+        teacher_overrides = overrides.get("teacher") or {}
+        if teacher_overrides.get("provider"):
+            return str(teacher_overrides["provider"])
+
+        return os.getenv("ROPD_TEACHER_PROVIDER")
+
+    def _ensure_ropd_batch_uids(self, batch: DataProto) -> None:
+        """Use dataset indices for reproducible offline-teacher lookups."""
+        if "uid" in batch.non_tensor_batch:
+            return
+
+        if self._ropd_teacher_provider() == "offline_index":
+            if "index" not in batch.non_tensor_batch:
+                raise ValueError(
+                    "ROPD offline teacher mode requires a stable `index` in every dataset row."
+                )
+            stable_uids = [str(item) for item in batch.non_tensor_batch["index"]]
+            if len(set(stable_uids)) != len(stable_uids):
+                raise ValueError(
+                    "ROPD offline teacher mode requires unique `extra_info.index` values; "
+                    "duplicate dataset indices were found in one prompt batch."
+                )
+            batch.non_tensor_batch["uid"] = np.array(stable_uids, dtype=object)
+            return
+
+        batch.non_tensor_batch["uid"] = np.array(
+            [str(uuid.uuid4()) for _ in range(len(batch.batch))],
+            dtype=object,
+        )
+
+    @staticmethod
+    def _jsonable_for_dump(value):
+        """Convert tensors/numpy objects so rollout JSONL dumping does not fail."""
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        if isinstance(value, torch.Tensor):
+            return value.detach().cpu().tolist()
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+        if isinstance(value, (np.floating, np.integer, np.bool_)):
+            return value.item()
+        if isinstance(value, dict):
+            return {str(key): RayPPOTrainer._jsonable_for_dump(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [RayPPOTrainer._jsonable_for_dump(item) for item in value]
+        return str(value)
+
     def _dump_generations(self, inputs, outputs, gts, scores, reward_extra_infos_dict, dump_path):
         """Dump rollout/validation samples as JSONL."""
         os.makedirs(dump_path, exist_ok=True)
@@ -456,7 +515,7 @@ class RayPPOTrainer:
 
         lines = []
         for i in range(n):
-            entry = {k: v[i] for k, v in base_data.items()}
+            entry = {k: self._jsonable_for_dump(v[i]) for k, v in base_data.items()}
             lines.append(json.dumps(entry, ensure_ascii=False))
 
         with open(filename, "w") as f:
@@ -521,7 +580,14 @@ class RayPPOTrainer:
         self.validation_generations_logger.log(self.config.trainer.logger, samples, self.global_steps)
 
     def _get_gen_batch(self, batch: DataProto) -> DataProto:
-        reward_model_keys = set({"data_source", "reward_model", "extra_info", "uid"}) & batch.non_tensor_batch.keys()
+        # Keep fields needed after rollout for reward / grouping.  In particular
+        # ``raw_prompt`` must remain on ``batch`` for ROPD judges: async AgentLoop
+        # returns a fresh non_tensor_batch without it, unlike sync vLLM which
+        # echoes the prompt-side non_tensor fields.
+        reward_model_keys = (
+            set({"data_source", "reward_model", "extra_info", "uid", "raw_prompt"})
+            & batch.non_tensor_batch.keys()
+        )
 
         # pop those keys for generation
         batch_keys_to_pop = ["input_ids", "attention_mask", "position_ids"]
@@ -531,7 +597,8 @@ class RayPPOTrainer:
             non_tensor_batch_keys=list(non_tensor_batch_keys_to_pop),
         )
 
-        # For agent loop, we need reward model keys to compute score.
+        # For agent loop, we need reward model keys to compute score, and
+        # ``raw_prompt`` as the chat messages argument for each trajectory.
         if self.async_rollout_mode:
             gen_batch.non_tensor_batch.update(batch.non_tensor_batch)
 
@@ -546,7 +613,6 @@ class RayPPOTrainer:
         sample_outputs = []
         sample_gts = []
         sample_scores = []
-        sample_turns = []
         sample_uids = []
 
         for test_data in self.val_dataloader:
@@ -627,9 +693,14 @@ class RayPPOTrainer:
                 for key, lst in result["reward_extra_info"].items():
                     reward_extra_infos_dict[key].extend(lst)
 
-            # collect num_turns of each prompt
+            # Keep protocol-cost metrics aligned with the per-sample reward
+            # diagnostics.  Feeding ``num_turns`` through the ordinary reward
+            # extra-info path makes it available both in dumped generations
+            # and in ``process_validation_metrics`` below; no separate
+            # accumulator is needed.
             if "__num_turns__" in test_batch.non_tensor_batch:
-                sample_turns.append(test_batch.non_tensor_batch["__num_turns__"])
+                turns = np.asarray(test_batch.non_tensor_batch["__num_turns__"]).reshape(-1)
+                reward_extra_infos_dict["num_turns"].extend(turns.tolist())
 
             data_source_lst.append(test_batch.non_tensor_batch.get("data_source", ["unknown"] * reward_tensor.shape[0]))
 
@@ -669,12 +740,6 @@ class RayPPOTrainer:
                         metric_sec = "val-aux"
                     pfx = f"{metric_sec}/{data_source}/{var_name}/{metric_name}"
                     metric_dict[pfx] = metric_val
-
-        if len(sample_turns) > 0:
-            sample_turns = np.concatenate(sample_turns)
-            metric_dict["val-aux/num_turns/min"] = sample_turns.min()
-            metric_dict["val-aux/num_turns/max"] = sample_turns.max()
-            metric_dict["val-aux/num_turns/mean"] = sample_turns.mean()
 
         return metric_dict
 
@@ -1030,10 +1095,8 @@ class RayPPOTrainer:
                     )
                 batch: DataProto = DataProto.from_single_dict(batch_dict)
 
-                # add uid to batch
-                batch.non_tensor_batch["uid"] = np.array(
-                    [str(uuid.uuid4()) for _ in range(len(batch.batch))], dtype=object
-                )
+                # ROPD offline teacher indexes are keyed by a stable dataset uid.
+                self._ensure_ropd_batch_uids(batch)
 
                 gen_batch = self._get_gen_batch(batch)
 

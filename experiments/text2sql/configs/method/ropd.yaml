@@ -1,0 +1,29 @@
+method:
+  name: ropd
+  backend: verl_ppo
+  requires_teacher: false
+  # Reserve the second four-GPU pool for a local judge. The same actor layout
+  # is retained with a remote API so hardware accounting remains comparable.
+  reserves_teacher_gpus: true
+  uses_execution_reward: false
+  learning_rate: 1.0e-6
+  scheduler: constant
+  advantage_estimator: grpo
+  reward_model_enabled: false
+  log_prob_top_k: 0
+
+reward:
+  # ROPD evaluates the training rollouts itself. The synchronous path preserves
+  # its group-level quality gate; NaiveRewardManager remains validation-only.
+  manager: naive
+  launch_async: false
+
+ropd:
+  teacher_provider: openai_compatible
+  judge_profile: openai_default
+  teacher_model: gpt-5.2-chat-latest
+  rubricator_model: gpt-5.2-chat-latest
+  verifier_model: gpt-5.2-chat-latest
+  teacher_index_path: null
+  teacher_answer_count: 4
+  max_concurrency: 4

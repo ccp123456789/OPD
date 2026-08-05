@@ -13,10 +13,12 @@
 # limitations under the License.
 import argparse
 import asyncio
+import inspect
 import json
 import logging
 import os
 import pickle
+from concurrent.futures import Future
 from pprint import pprint
 from typing import Any, Callable, Optional
 
@@ -35,7 +37,15 @@ from vllm.inputs import TokensPrompt
 from vllm.lora.request import LoRARequest
 from vllm.outputs import RequestOutput
 from vllm.usage.usage_lib import UsageContext
-from vllm.utils import FlexibleArgumentParser, get_tcp_uri
+try:
+    # vLLM <= 0.11 re-exported both helpers from ``vllm.utils``.
+    from vllm.utils import FlexibleArgumentParser, get_tcp_uri
+except ImportError:
+    # vLLM 0.20 keeps them in their implementation modules and no longer
+    # re-exports them.  Supporting both layouts keeps the vendored VeRL
+    # async rollout server usable across the two container generations.
+    from vllm.utils.argparse_utils import FlexibleArgumentParser
+    from vllm.utils.network_utils import get_tcp_uri
 from vllm.v1.engine.async_llm import AsyncLLM
 from vllm.v1.engine.core import EngineCoreProc
 from vllm.v1.engine.utils import CoreEngineProcManager
@@ -95,6 +105,7 @@ class ExternalZeroMQDistributedExecutor(Executor):
         timeout: Optional[float] = None,
         args: tuple = (),
         kwargs: Optional[dict[str, Any]] = None,
+        non_block: bool = False,
         **kwargs_extra: Any,
     ) -> list[Any]:
         if isinstance(method, str):
@@ -114,6 +125,17 @@ class ExternalZeroMQDistributedExecutor(Executor):
         for output in outputs:
             if isinstance(output, Exception):
                 raise output
+        if non_block:
+            # vLLM 0.20's EngineCore always requests execute_model/sample_tokens
+            # with non_block=True and then calls Future.result().  The ZMQ RPC
+            # itself is synchronous, so return already-resolved futures while
+            # preserving vLLM's executor contract.
+            futures = []
+            for output in outputs:
+                future = Future()
+                future.set_result(output)
+                futures.append(future)
+            return futures
         return outputs
 
     def check_health(self):
@@ -316,18 +338,28 @@ class vLLMHttpServerBase:
         vllm_config = engine_args.create_engine_config(usage_context=usage_context)
         vllm_config.parallel_config.data_parallel_master_port = self._dp_master_port
 
+        engine_log_kwargs = {"disable_log_stats": engine_args.disable_log_stats}
+        if hasattr(engine_args, "enable_log_requests"):
+            # vLLM 0.20 renamed both the CLI field and constructor keyword.
+            engine_log_kwargs["enable_log_requests"] = engine_args.enable_log_requests
+        else:
+            engine_log_kwargs["disable_log_requests"] = engine_args.disable_log_requests
         engine_client = AsyncLLM.from_vllm_config(
             vllm_config=vllm_config,
             usage_context=usage_context,
-            disable_log_requests=engine_args.disable_log_requests,
-            disable_log_stats=engine_args.disable_log_stats,
+            **engine_log_kwargs,
         )
 
         # Don't keep the dummy data in memory
         await engine_client.reset_mm_cache()
 
         app = build_app(args)
-        await init_app_state(engine_client, vllm_config, app.state, args)
+        init_state_params = inspect.signature(init_app_state).parameters
+        if "vllm_config" in init_state_params:
+            await init_app_state(engine_client, vllm_config, app.state, args)
+        else:
+            # vLLM 0.20 removed the explicit VllmConfig positional argument.
+            await init_app_state(engine_client, app.state, args)
         if self.replica_rank == 0 and self.node_rank == 0:
             logger.info(f"Initializing a V1 LLM engine with config: {vllm_config}")
 
@@ -348,8 +380,7 @@ class vLLMHttpServerBase:
         handshake_address = get_tcp_uri(host, port)
 
         # Create the engines.
-        self.engine_manager = CoreEngineProcManager(
-            target_fn=EngineCoreProc.run_engine_core,
+        manager_kwargs = dict(
             local_engine_count=local_engine_count,
             start_index=vllm_config.parallel_config.data_parallel_rank,
             local_start_index=0,
@@ -359,6 +390,9 @@ class vLLMHttpServerBase:
             executor_class=Executor.get_class(vllm_config),
             log_stats=not engine_args.disable_log_stats,
         )
+        if "target_fn" in inspect.signature(CoreEngineProcManager).parameters:
+            manager_kwargs["target_fn"] = EngineCoreProc.run_engine_core
+        self.engine_manager = CoreEngineProcManager(**manager_kwargs)
 
     async def generate(
         self,
@@ -369,7 +403,26 @@ class vLLMHttpServerBase:
     ) -> TokenOutput:
         """Generate sequence with token-in-token-out."""
         # TODO(@wuxibin): switch to `/generate` http endpoint once multi-modal support ready.
-        max_tokens = self.config.max_model_len - len(prompt_ids)
+        context_remaining = self.config.max_model_len - len(prompt_ids)
+        if context_remaining <= 0:
+            raise ValueError(
+                f"Prompt length {len(prompt_ids)} leaves no room under max_model_len={self.config.max_model_len}"
+            )
+
+        # Agent loops may reserve only part of the remaining model context for
+        # the current turn.  Pop the request-scoped limit before constructing
+        # SamplingParams so ``max_tokens`` is never passed twice.
+        requested_max_tokens = sampling_params.pop("max_tokens", None)
+        if requested_max_tokens is None:
+            max_tokens = context_remaining
+        else:
+            if (
+                isinstance(requested_max_tokens, bool)
+                or not isinstance(requested_max_tokens, int)
+                or requested_max_tokens <= 0
+            ):
+                raise ValueError(f"sampling_params.max_tokens must be a positive integer, got {requested_max_tokens!r}")
+            max_tokens = min(context_remaining, requested_max_tokens)
         sampling_params["logprobs"] = 0 if sampling_params.pop("logprobs", False) else None
         sampling_params.setdefault("repetition_penalty", self.config.get("repetition_penalty", 1.0))
         sampling_params = SamplingParams(max_tokens=max_tokens, **sampling_params)

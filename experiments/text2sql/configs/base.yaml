@@ -1,0 +1,137 @@
+schema_version: 1
+
+project:
+  name: text2sql-opd
+
+protocol:
+  name: direct_v1
+  prompt_key: prompt
+  messages_key: messages
+  response_key: response
+  solution_tag: solution
+
+data:
+  train_path: data/skysql/direct_v1/train.parquet
+  eval_path: data/skysql/direct_v1/test_spider_dev.parquet
+  split_paths:
+    spider_dev: data/skysql/direct_v1/test_spider_dev.parquet
+    spider_test: data/skysql/direct_v1/test_spider_test.parquet
+    spider_dk: data/skysql/direct_v1/test_spider_dk.parquet
+    spider_realistic: data/skysql/direct_v1/test_spider_realistic.parquet
+    spider_syn: data/skysql/direct_v1/test_spider_syn.parquet
+  expected_train_rows: 653
+  train_max_samples: -1
+  eval_max_samples: -1
+  truncation: error
+  shuffle: true
+  required_columns:
+    - data_source
+    - prompt
+    - messages
+    - response
+    - extra_info
+    - reward_model
+    - protocol
+
+sequence:
+  max_prompt_length: 8192
+  max_response_length: 1024
+  max_model_length: 9217
+  # Keep at model-length floor: hybrid vLLM+FSDP on 32GB 5090 OOMs when
+  # compute_log_prob packs up to 16k tokens (softmax over ~152k vocab).
+  max_tokens_per_gpu: 9217
+
+training:
+  global_batch_size: 32
+  ppo_mini_batch_size: 32
+  micro_batch_size_per_gpu: 1
+  total_steps: 100
+  total_epochs: 5
+  save_freq: 20
+  # Validate the base model at step 0, then validate every saved checkpoint.
+  test_freq: 20
+  val_before_train: true
+  checkpoint:
+    save_contents:
+      - model
+      - optimizer
+      - extra
+      - hf_model
+    max_to_keep: 5
+
+optimizer:
+  weight_decay: 0.01
+  betas:
+    - 0.9
+    - 0.999
+  grad_clip: 1.0
+  warmup_steps: 10
+  scheduler: constant
+
+rollout:
+  engine: vllm
+  mode: sync
+  n: 4
+  temperature: 0.7
+  top_p: 0.95
+  top_k: -1
+  repetition_penalty: 1.0
+  calculate_log_probs: false
+  enable_prefix_caching: false
+
+reward:
+  path: verl/verl/utils/reward_score/text2sql_execution.py
+  function: compute_score
+  manager: naive
+  launch_async: true
+  kwargs:
+    database_root: data/skysql/databases
+    timeout_ms: 5000
+    # Empty-result gold queries receive credit only for a normalized exact SQL
+    # match. This avoids empty==empty false positives without discarding 290 of
+    # the 653 training examples from GRPO's reward signal.
+    empty_gold_policy: exact
+    require_solution_tag: true
+
+evaluation:
+  # Trainer validation is always task-grounded execution accuracy. OPD's
+  # Teacher KL and ROPD's API judges are training signals, not model-selection
+  # metrics, so the validation manager must stay rule based.
+  reward_manager: naive
+  reward_kwargs: {}
+  # Deterministic, bounded validation batches. The smoke budget further caps
+  # the dataset to eight real Spider-dev examples.
+  batch_size: 32
+  shuffle: false
+  do_sample: false
+  temperature: 0.0
+  top_p: 1.0
+  top_k: -1
+  n: 1
+  enable_prefix_caching: false
+  development_sources:
+    - spider_dev
+  final_sources:
+    - spider_test
+  robustness_sources:
+    - spider_dk
+    - spider_realistic
+    - spider_syn
+
+logging:
+  backends:
+    - console
+
+run:
+  output_root: runs/text2sql
+  resume_mode: disable
+  # Used when resume_mode=resume_path; auto uses checkpoints/latest.
+  resume_from_path: null
+  # Optional absolute/relative path to an existing run dir (keeps checkpoints).
+  reuse_output_dir: null
+  tag: null
+
+validation:
+  inspect_parquet: true
+  require_reward_for_opd: true
+  require_exact_tokenizer_for_opd: true

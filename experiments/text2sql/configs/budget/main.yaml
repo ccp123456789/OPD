@@ -1,0 +1,22 @@
+budget:
+  name: main
+
+data:
+  train_max_samples: -1
+  eval_max_samples: -1
+
+training:
+  global_batch_size: 32
+  ppo_mini_batch_size: 32
+  total_steps: 100
+  total_epochs: 5
+  save_freq: 20
+  test_freq: 20
+  checkpoint:
+    max_to_keep: 5
+
+optimizer:
+  warmup_steps: 10
+
+rollout:
+  n: 4

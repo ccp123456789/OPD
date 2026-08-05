@@ -1,0 +1,749 @@
+[
+  {
+    "step": 1,
+    "true_reward_mean": 0.1171875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015936223790049553,
+    "rewards_mean": -0.0015936223790049553,
+    "overlap": 0.8994044661521912,
+    "pg_loss": 0.003797489867429249
+  },
+  {
+    "step": 2,
+    "true_reward_mean": 0.1796875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0019331866642460227,
+    "rewards_mean": -0.0019331866642460227,
+    "overlap": 0.8974663615226746,
+    "pg_loss": 0.004707003379007801
+  },
+  {
+    "step": 3,
+    "true_reward_mean": 0.1875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001469395007006824,
+    "rewards_mean": -0.001469395007006824,
+    "overlap": 0.8981732726097107,
+    "pg_loss": 0.0035958783308160493
+  },
+  {
+    "step": 4,
+    "true_reward_mean": 0.2265625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014728166861459613,
+    "rewards_mean": -0.0014728166861459613,
+    "overlap": 0.9016165733337402,
+    "pg_loss": 0.003030960389878601
+  },
+  {
+    "step": 5,
+    "true_reward_mean": 0.15625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0018013821681961417,
+    "rewards_mean": -0.0018013821681961417,
+    "overlap": 0.9000207185745239,
+    "pg_loss": 0.003241676312124279
+  },
+  {
+    "step": 6,
+    "true_reward_mean": 0.2109375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014107376337051392,
+    "rewards_mean": -0.0014107376337051392,
+    "overlap": 0.8988927602767944,
+    "pg_loss": 0.002990905243981009
+  },
+  {
+    "step": 7,
+    "true_reward_mean": 0.2109375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015671177534386516,
+    "rewards_mean": -0.0015671177534386516,
+    "overlap": 0.898148775100708,
+    "pg_loss": 0.0033159340819111094
+  },
+  {
+    "step": 8,
+    "true_reward_mean": 0.2109375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015731214080005884,
+    "rewards_mean": -0.0015731214080005884,
+    "overlap": 0.900952935218811,
+    "pg_loss": 0.0034129714622395113
+  },
+  {
+    "step": 9,
+    "true_reward_mean": 0.21875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0016049277037382126,
+    "rewards_mean": -0.0016049277037382126,
+    "overlap": 0.8966867327690125,
+    "pg_loss": 0.003423272071813699
+  },
+  {
+    "step": 10,
+    "true_reward_mean": 0.28125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001666581374593079,
+    "rewards_mean": -0.001666581374593079,
+    "overlap": 0.9007258415222168,
+    "pg_loss": 0.0036431402065015086
+  },
+  {
+    "step": 11,
+    "true_reward_mean": 0.2890625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013553338358178735,
+    "rewards_mean": -0.0013553338358178735,
+    "overlap": 0.904411792755127,
+    "pg_loss": 0.002260965297561294
+  },
+  {
+    "step": 12,
+    "true_reward_mean": 0.0390625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0017044547712430358,
+    "rewards_mean": -0.0017044547712430358,
+    "overlap": 0.9015708565711975,
+    "pg_loss": 0.0031062709458637983
+  },
+  {
+    "step": 13,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0016148204449564219,
+    "rewards_mean": -0.0016148204449564219,
+    "overlap": 0.9011436104774475,
+    "pg_loss": 0.0027651049616300347
+  },
+  {
+    "step": 14,
+    "true_reward_mean": 0.2421875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015270832227542996,
+    "rewards_mean": -0.0015270832227542996,
+    "overlap": 0.8983504772186279,
+    "pg_loss": 0.003920639101124834
+  },
+  {
+    "step": 15,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015990990214049816,
+    "rewards_mean": -0.0015990990214049816,
+    "overlap": 0.9008299112319946,
+    "pg_loss": 0.002854427811447143
+  },
+  {
+    "step": 16,
+    "true_reward_mean": 0.1640625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0017242486355826259,
+    "rewards_mean": -0.0017242486355826259,
+    "overlap": 0.9012189507484436,
+    "pg_loss": 0.003187247949729984
+  },
+  {
+    "step": 17,
+    "true_reward_mean": 0.171875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001564755104482174,
+    "rewards_mean": -0.001564755104482174,
+    "overlap": 0.8999884128570557,
+    "pg_loss": 0.0029066003092642254
+  },
+  {
+    "step": 18,
+    "true_reward_mean": 0.171875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013959620846435428,
+    "rewards_mean": -0.0013959620846435428,
+    "overlap": 0.9023392796516418,
+    "pg_loss": 0.0026520543239409258
+  },
+  {
+    "step": 19,
+    "true_reward_mean": 0.171875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014458292862400413,
+    "rewards_mean": -0.0014458292862400413,
+    "overlap": 0.9037142992019653,
+    "pg_loss": 0.0026217860916707045
+  },
+  {
+    "step": 20,
+    "true_reward_mean": 0.296875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013650982873514295,
+    "rewards_mean": -0.0013650982873514295,
+    "overlap": 0.9006331562995911,
+    "pg_loss": 0.002805095401223904
+  },
+  {
+    "step": 21,
+    "true_reward_mean": 0.125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013862659689038992,
+    "rewards_mean": -0.0013862659689038992,
+    "overlap": 0.9014843106269836,
+    "pg_loss": 0.0030059843746130356
+  },
+  {
+    "step": 22,
+    "true_reward_mean": 0.1640625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015406820457428694,
+    "rewards_mean": -0.0015406820457428694,
+    "overlap": 0.8981670141220093,
+    "pg_loss": 0.003249141250610895
+  },
+  {
+    "step": 23,
+    "true_reward_mean": 0.3046875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014007423305884004,
+    "rewards_mean": -0.0014007423305884004,
+    "overlap": 0.9002748727798462,
+    "pg_loss": 0.002680700400863619
+  },
+  {
+    "step": 24,
+    "true_reward_mean": 0.234375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001220734673552215,
+    "rewards_mean": -0.001220734673552215,
+    "overlap": 0.8997556567192078,
+    "pg_loss": 0.0024839307819396104
+  },
+  {
+    "step": 25,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010180994868278503,
+    "rewards_mean": -0.0010180994868278503,
+    "overlap": 0.8986073732376099,
+    "pg_loss": 0.00259491012111539
+  },
+  {
+    "step": 26,
+    "true_reward_mean": 0.203125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013386078644543886,
+    "rewards_mean": -0.0013386078644543886,
+    "overlap": 0.9011630415916443,
+    "pg_loss": 0.002360621700063348
+  },
+  {
+    "step": 27,
+    "true_reward_mean": 0.359375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015101052122190595,
+    "rewards_mean": -0.0015101052122190595,
+    "overlap": 0.9009422063827515,
+    "pg_loss": 0.002805979132972425
+  },
+  {
+    "step": 28,
+    "true_reward_mean": 0.1796875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014951267512515187,
+    "rewards_mean": -0.0014951267512515187,
+    "overlap": 0.9013614654541016,
+    "pg_loss": 0.0029152910283301026
+  },
+  {
+    "step": 29,
+    "true_reward_mean": 0.140625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012088294606655836,
+    "rewards_mean": -0.0012088294606655836,
+    "overlap": 0.8996796607971191,
+    "pg_loss": 0.0027674322511302306
+  },
+  {
+    "step": 30,
+    "true_reward_mean": 0.2578125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001242658938281238,
+    "rewards_mean": -0.001242658938281238,
+    "overlap": 0.8992851376533508,
+    "pg_loss": 0.003018602021620609
+  },
+  {
+    "step": 31,
+    "true_reward_mean": 0.2109375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013684266014024615,
+    "rewards_mean": -0.0013684266014024615,
+    "overlap": 0.9038910269737244,
+    "pg_loss": 0.002641564492175045
+  },
+  {
+    "step": 32,
+    "true_reward_mean": 0.21875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012156751472502947,
+    "rewards_mean": -0.0012156751472502947,
+    "overlap": 0.9018750190734863,
+    "pg_loss": 0.002495609634934226
+  },
+  {
+    "step": 33,
+    "true_reward_mean": 0.1796875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0015240515349432826,
+    "rewards_mean": -0.0015240515349432826,
+    "overlap": 0.9011385440826416,
+    "pg_loss": 0.002835655477004669
+  },
+  {
+    "step": 34,
+    "true_reward_mean": 0.1875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012416648678481579,
+    "rewards_mean": -0.0012416648678481579,
+    "overlap": 0.9015258550643921,
+    "pg_loss": 0.002904697439225856
+  },
+  {
+    "step": 35,
+    "true_reward_mean": 0.2734375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001334081869572401,
+    "rewards_mean": -0.001334081869572401,
+    "overlap": 0.9006214141845703,
+    "pg_loss": 0.002724895757031239
+  },
+  {
+    "step": 36,
+    "true_reward_mean": 0.3359375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011228115763515234,
+    "rewards_mean": -0.0011228115763515234,
+    "overlap": 0.90411376953125,
+    "pg_loss": 0.0020612061640955894
+  },
+  {
+    "step": 37,
+    "true_reward_mean": 0.125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0014114321675151587,
+    "rewards_mean": -0.0014114321675151587,
+    "overlap": 0.9084039926528931,
+    "pg_loss": 0.0024371548395720312
+  },
+  {
+    "step": 38,
+    "true_reward_mean": 0.234375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013647087616845965,
+    "rewards_mean": -0.0013647087616845965,
+    "overlap": 0.9060249328613281,
+    "pg_loss": 0.002440162636048626
+  },
+  {
+    "step": 39,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011920245597139,
+    "rewards_mean": -0.0011920245597139,
+    "overlap": 0.8993512392044067,
+    "pg_loss": 0.003013799255131744
+  },
+  {
+    "step": 40,
+    "true_reward_mean": 0.359375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010312158847227693,
+    "rewards_mean": -0.0010312158847227693,
+    "overlap": 0.8998072147369385,
+    "pg_loss": 0.0020686923223062572
+  },
+  {
+    "step": 41,
+    "true_reward_mean": 0.2734375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001016338705085218,
+    "rewards_mean": -0.001016338705085218,
+    "overlap": 0.899888277053833,
+    "pg_loss": 0.0021000624262039005
+  },
+  {
+    "step": 42,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011115830857306719,
+    "rewards_mean": -0.0011115830857306719,
+    "overlap": 0.9034596085548401,
+    "pg_loss": 0.001987945527313665
+  },
+  {
+    "step": 43,
+    "true_reward_mean": 0.1640625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012004480231553316,
+    "rewards_mean": -0.0012004480231553316,
+    "overlap": 0.9021995067596436,
+    "pg_loss": 0.0018915008565402655
+  },
+  {
+    "step": 44,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012461544247344136,
+    "rewards_mean": -0.0012461544247344136,
+    "overlap": 0.9033311009407043,
+    "pg_loss": 0.002240024497344469
+  },
+  {
+    "step": 45,
+    "true_reward_mean": 0.203125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011968874605372548,
+    "rewards_mean": -0.0011968874605372548,
+    "overlap": 0.9015105366706848,
+    "pg_loss": 0.00228543237002062
+  },
+  {
+    "step": 46,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0013291584327816963,
+    "rewards_mean": -0.0013291584327816963,
+    "overlap": 0.9036465883255005,
+    "pg_loss": 0.002869689057357997
+  },
+  {
+    "step": 47,
+    "true_reward_mean": 0.203125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001111118122935295,
+    "rewards_mean": -0.001111118122935295,
+    "overlap": 0.9026414752006531,
+    "pg_loss": 0.0019331854279395582
+  },
+  {
+    "step": 48,
+    "true_reward_mean": 0.2421875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0012562110787257552,
+    "rewards_mean": -0.0012562110787257552,
+    "overlap": 0.9047350287437439,
+    "pg_loss": 0.002763658326875884
+  },
+  {
+    "step": 49,
+    "true_reward_mean": 0.328125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001020854339003563,
+    "rewards_mean": -0.001020854339003563,
+    "overlap": 0.9035569429397583,
+    "pg_loss": 0.002192909557197709
+  },
+  {
+    "step": 50,
+    "true_reward_mean": 0.328125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011185540352016687,
+    "rewards_mean": -0.0011185540352016687,
+    "overlap": 0.8977825045585632,
+    "pg_loss": 0.001984218199747071
+  },
+  {
+    "step": 51,
+    "true_reward_mean": 0.265625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001032902509905398,
+    "rewards_mean": -0.001032902509905398,
+    "overlap": 0.9036884307861328,
+    "pg_loss": 0.002151295503426809
+  },
+  {
+    "step": 52,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001128232222981751,
+    "rewards_mean": -0.001128232222981751,
+    "overlap": 0.9043404459953308,
+    "pg_loss": 0.002008498889457163
+  },
+  {
+    "step": 53,
+    "true_reward_mean": 0.2890625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001035094726830721,
+    "rewards_mean": -0.001035094726830721,
+    "overlap": 0.9030013084411621,
+    "pg_loss": 0.0026896256444160827
+  },
+  {
+    "step": 54,
+    "true_reward_mean": 0.1796875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010440326295793056,
+    "rewards_mean": -0.0010440326295793056,
+    "overlap": 0.9014105796813965,
+    "pg_loss": 0.0024904510413762183
+  },
+  {
+    "step": 55,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010818017181009054,
+    "rewards_mean": -0.0010818017181009054,
+    "overlap": 0.9069673418998718,
+    "pg_loss": 0.0017996788992604706
+  },
+  {
+    "step": 56,
+    "true_reward_mean": 0.3046875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009566536173224449,
+    "rewards_mean": -0.0009566536173224449,
+    "overlap": 0.9011391401290894,
+    "pg_loss": 0.001999599934060825
+  },
+  {
+    "step": 57,
+    "true_reward_mean": 0.40625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009947600774466991,
+    "rewards_mean": -0.0009947600774466991,
+    "overlap": 0.9048079252243042,
+    "pg_loss": 0.0022086103388573976
+  },
+  {
+    "step": 58,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001043177442625165,
+    "rewards_mean": -0.001043177442625165,
+    "overlap": 0.9019983410835266,
+    "pg_loss": 0.001845622289692983
+  },
+  {
+    "step": 59,
+    "true_reward_mean": 0.2578125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010183632839471102,
+    "rewards_mean": -0.0010183632839471102,
+    "overlap": 0.902830958366394,
+    "pg_loss": 0.001910502768320536
+  },
+  {
+    "step": 60,
+    "true_reward_mean": 0.3046875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008734673610888422,
+    "rewards_mean": -0.0008734673610888422,
+    "overlap": 0.9022624492645264,
+    "pg_loss": 0.002109000772907166
+  },
+  {
+    "step": 61,
+    "true_reward_mean": 0.1875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010765447514131665,
+    "rewards_mean": -0.0010765447514131665,
+    "overlap": 0.9037378430366516,
+    "pg_loss": 0.0016944380095083034
+  },
+  {
+    "step": 62,
+    "true_reward_mean": 0.375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009604562656022608,
+    "rewards_mean": -0.0009604562656022608,
+    "overlap": 0.8995639085769653,
+    "pg_loss": 0.002068608000020807
+  },
+  {
+    "step": 63,
+    "true_reward_mean": 0.28125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001022634212858975,
+    "rewards_mean": -0.001022634212858975,
+    "overlap": 0.9034121632575989,
+    "pg_loss": 0.0017034329066518694
+  },
+  {
+    "step": 64,
+    "true_reward_mean": 0.2734375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008183061145246029,
+    "rewards_mean": -0.0008183061145246029,
+    "overlap": 0.9053735136985779,
+    "pg_loss": 0.0015117434413696174
+  },
+  {
+    "step": 65,
+    "true_reward_mean": 0.1640625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009853453375399113,
+    "rewards_mean": -0.0009853453375399113,
+    "overlap": 0.9041844010353088,
+    "pg_loss": 0.0022009021136909722
+  },
+  {
+    "step": 66,
+    "true_reward_mean": 0.3046875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008480455144308507,
+    "rewards_mean": -0.0008480455144308507,
+    "overlap": 0.9039879441261292,
+    "pg_loss": 0.002045724424533546
+  },
+  {
+    "step": 67,
+    "true_reward_mean": 0.2109375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0011840842198580503,
+    "rewards_mean": -0.0011840842198580503,
+    "overlap": 0.9018750786781311,
+    "pg_loss": 0.002482891944964649
+  },
+  {
+    "step": 68,
+    "true_reward_mean": 0.296875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.000848411931656301,
+    "rewards_mean": -0.000848411931656301,
+    "overlap": 0.9020336270332336,
+    "pg_loss": 0.001867829268303467
+  },
+  {
+    "step": 69,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.000859758467413485,
+    "rewards_mean": -0.000859758467413485,
+    "overlap": 0.9005194306373596,
+    "pg_loss": 0.0018138379534017683
+  },
+  {
+    "step": 70,
+    "true_reward_mean": 0.2578125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008981312857940793,
+    "rewards_mean": -0.0008981312857940793,
+    "overlap": 0.9050318598747253,
+    "pg_loss": 0.0015587385678372812
+  },
+  {
+    "step": 71,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.001000642660073936,
+    "rewards_mean": -0.001000642660073936,
+    "overlap": 0.9042744040489197,
+    "pg_loss": 0.0018848272460066557
+  },
+  {
+    "step": 72,
+    "true_reward_mean": 0.2890625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009336883085779846,
+    "rewards_mean": -0.0009336883085779846,
+    "overlap": 0.9026032090187073,
+    "pg_loss": 0.0017718497389675274
+  },
+  {
+    "step": 73,
+    "true_reward_mean": 0.1875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.000925575674045831,
+    "rewards_mean": -0.000925575674045831,
+    "overlap": 0.904079794883728,
+    "pg_loss": 0.002095333701436175
+  },
+  {
+    "step": 74,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.000978018157184124,
+    "rewards_mean": -0.000978018157184124,
+    "overlap": 0.90365070104599,
+    "pg_loss": 0.0019820790427426496
+  },
+  {
+    "step": 75,
+    "true_reward_mean": 0.296875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0010299603454768658,
+    "rewards_mean": -0.0010299603454768658,
+    "overlap": 0.905051589012146,
+    "pg_loss": 0.0016870923260891384
+  },
+  {
+    "step": 76,
+    "true_reward_mean": 0.203125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009315985953435302,
+    "rewards_mean": -0.0009315985953435302,
+    "overlap": 0.9036790132522583,
+    "pg_loss": 0.0016736908297995494
+  },
+  {
+    "step": 77,
+    "true_reward_mean": 0.25,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0007050990243442357,
+    "rewards_mean": -0.0007050990243442357,
+    "overlap": 0.9022069573402405,
+    "pg_loss": 0.0016410587704740465
+  },
+  {
+    "step": 78,
+    "true_reward_mean": 0.390625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.000976743409410119,
+    "rewards_mean": -0.000976743409410119,
+    "overlap": 0.9056892395019531,
+    "pg_loss": 0.0015808909126159658
+  },
+  {
+    "step": 79,
+    "true_reward_mean": 0.4609375,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008552783401682973,
+    "rewards_mean": -0.0008552783401682973,
+    "overlap": 0.9041985273361206,
+    "pg_loss": 0.0015710428300129327
+  },
+  {
+    "step": 80,
+    "true_reward_mean": 0.171875,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009710979065857828,
+    "rewards_mean": -0.0009710979065857828,
+    "overlap": 0.905987560749054,
+    "pg_loss": 0.001663374056685522
+  },
+  {
+    "step": 81,
+    "true_reward_mean": 0.15625,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0009647422120906413,
+    "rewards_mean": -0.0009647422120906413,
+    "overlap": 0.9081733226776123,
+    "pg_loss": 0.0014214465973054757
+  },
+  {
+    "step": 82,
+    "true_reward_mean": 0.3203125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008434818591922522,
+    "rewards_mean": -0.0008434818591922522,
+    "overlap": 0.9032219052314758,
+    "pg_loss": 0.001664584751173
+  },
+  {
+    "step": 83,
+    "true_reward_mean": 0.1953125,
+    "true_reward_max": 1.0,
+    "score_mean": -0.0008686419459991157,
+    "rewards_mean": -0.0008686419459991157,
+    "overlap": 0.9036218523979187,
+    "pg_loss": 0.0015703037297498668
+  }
+]

@@ -1,0 +1,21 @@
+---
+description: 训练结束后必须把实验报告写入 records 目录
+alwaysApply: true
+---
+
+# 实验记录
+
+训练结束、失败或中断后，在集中目录写入报告并更新索引：
+
+```text
+experiments/text2sql/records/YYYYMMDD__<method>__<budget>__seedXXXX__cfg-<hash>.md
+experiments/text2sql/records/INDEX.md
+```
+
+- 规范：仓库根目录 [`AGENTS.md`](AGENTS.md)
+- 模板：[`experiments/text2sql/templates/EXPERIMENT_REPORT.md`](experiments/text2sql/templates/EXPERIMENT_REPORT.md)
+- 说明：[`experiments/text2sql/records/README.md`](experiments/text2sql/records/README.md)
+- 必备：方法、环境、数据量、模型、结果、问题、下一步；报告内写明 `Run 目录`
+- 禁止编造指标；`true_reward` 是训练 batch 采样 EX，不是测试集 greedy
+- 不要只把报告写在 `runs/...` 下；权重与 rollout 仍留在 run 目录
+- 与用户沟通默认中文

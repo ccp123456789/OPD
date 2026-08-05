@@ -1,0 +1,26 @@
+model:
+  name: qwen25coder3b_qwen25coder7b
+  dtype: bfloat16
+  trust_remote_code: false
+  student:
+    name: qwen25coder3b
+    path: /models/Qwen/Qwen2.5-Coder-3B-Instruct
+    source: local
+  teacher:
+    name: qwen25coder7b
+    path: /models/Qwen/Qwen2.5-Coder-7B-Instruct
+    source: local
+  # Tokenizer / chat template / vocab map are identical across 3B and 7B.
+  # config.json vocab_size differs only by embedding padding (151936 vs 152064);
+  # launch script allows that via --allow-config-vocab-mismatch.
+  compatibility:
+    tokenizer: exact
+    vocabulary: exact
+    chat_template: exact
+  # Disabled by default; OPD method enables LoRA.
+  lora:
+    rank: 0
+    alpha: 16
+    target_modules: all-linear
+    load_format: safetensors
+    layered_summon: true

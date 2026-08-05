@@ -1,0 +1,11 @@
+method:
+  name: grpo_exec
+  backend: verl_ppo
+  requires_teacher: false
+  uses_execution_reward: true
+  learning_rate: 1.0e-6
+  scheduler: constant
+  advantage_estimator: grpo
+  reward_model_enabled: false
+  log_prob_top_k: 0
+

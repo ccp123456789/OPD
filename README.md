@@ -102,6 +102,55 @@ bash on_policy_distillation.sh
 > [!NOTE]
 > You can use `scripts/infer/dedup_deepmath.py` to deduplicate DeepMath against DAPO-Math-17K and avoid data overlap, as the experiments shown in Section 5.2 in our paper.
 
+#### ROPD (Rubric-based On-policy Distillation)
+
+ROPD is available as an additional algorithm choice. Unlike the repository's
+token-logit OPD, ROPD only needs teacher text: it generates multiple on-policy
+student responses, induces a prompt-specific rubric from teacher/student
+contrasts, verifies every response against that rubric, and optimizes the
+normalized rubric reward with GRPO. The implementation under `algo/` is
+integrated from `ROPD_official`; its Apache-2.0 license is retained at
+`algo/ROPD_LICENSE`.
+
+Install the three ROPD runtime dependencies once:
+
+```bash
+pip install "openai>=2,<3" "pydantic>=2,<3" "python-dotenv>=1"
+```
+
+Configure and launch:
+
+```bash
+cp .env.ropd.example .env.ropd
+# Fill in the student/data paths and OpenAI-compatible judge endpoint.
+bash training/train_ropd.sh
+```
+
+Hydra overrides can be appended directly:
+
+```bash
+bash training/train_ropd.sh \
+  trainer.n_gpus_per_node=8 \
+  data.train_batch_size=32 \
+  actor_rollout_ref.rollout.n=8 \
+  trainer.total_training_steps=100
+```
+
+The default uses an online OpenAI-compatible teacher, rubricator, and verifier.
+To reuse an official-format offline teacher index, set
+`ROPD_TEACHER_PROVIDER=offline_index` and `ROPD_TEACHER_INDEX_PATH`; each
+dataset row must then have a stable, unique `extra_info.index`. To serve the
+online roles locally, set `ROPD_JUDGE_PROFILE=local_vllm` and start
+`bash training/launch_ropd_judge_vllm.sh`.
+
+Algorithm selection is therefore explicit:
+
+| Algorithm | Entry point | Teacher access |
+|---|---|---|
+| Token-level OPD | `bash on_policy_distillation.sh` | Teacher logits |
+| ROPD | `bash training/train_ropd.sh` | Teacher text / API |
+| GRPO | `bash grpo.sh` | No teacher |
+
 #### SFT
 
 Use `scripts/infer/vllm_rollout.py` to rollout teacher responses that will later be used for student SFT.
@@ -150,6 +199,15 @@ We release the resulting RL checkpoint [Qwen3-4B-Base-GRPO](https://huggingface.
 
 > [!IMPORTANT]
 > **Non-thinking Models:** When training a non-thinking model (e.g., `Qwen3-1.7B (Non-thinking)`) using OPD or RL, you must add `+data.apply_chat_template_kwargs.enable_thinking=False` to the training script.
+
+### Text-to-SQL: SFT vs. OPD vs. ROPD vs. GRPO
+
+This workspace also contains a complete SkySQL/Spider comparison pipeline for
+the four methods, including portable data derivation, safe SQLite execution
+reward, RTX 5090 x8 launch profiles, greedy evaluation, checkpoint selection,
+and result-table generation. Start with
+[`experiments/text2sql/README.md`](experiments/text2sql/README.md). The launcher
+is dry-run by default and does not download model weights.
 
 ### Validation
 

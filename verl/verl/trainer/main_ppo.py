@@ -32,6 +32,47 @@ from verl.utils.device import is_cuda_available
 from verl.utils.import_utils import load_extern_type
 
 
+def _clone_config_node(node):
+    return OmegaConf.create(OmegaConf.to_container(node, resolve=False))
+
+
+def _reward_kwargs_to_dict(reward_kwargs):
+    if reward_kwargs is None:
+        return {}
+    if OmegaConf.is_config(reward_kwargs):
+        reward_kwargs = OmegaConf.to_container(reward_kwargs, resolve=False)
+    return dict(reward_kwargs)
+
+
+def build_val_reward_fn(config, tokenizer):
+    """Build a validation reward manager without changing existing configs."""
+    val_reward_manager = config.get("val_reward_manager")
+    val_reward_kwargs = config.reward_model.get("val_reward_kwargs")
+
+    if val_reward_manager is None and val_reward_kwargs is None:
+        return load_reward_manager(
+            config,
+            tokenizer,
+            num_examine=1,
+            **_reward_kwargs_to_dict(config.reward_model.get("reward_kwargs", {})),
+        )
+
+    val_config = _clone_config_node(config)
+    if val_reward_manager is not None:
+        val_config.reward_manager = _clone_config_node(val_reward_manager)
+    resolved_val_reward_kwargs = (
+        _reward_kwargs_to_dict(val_reward_kwargs)
+        if val_reward_kwargs is not None
+        else _reward_kwargs_to_dict(config.reward_model.get("reward_kwargs", {}))
+    )
+    return load_reward_manager(
+        val_config,
+        tokenizer,
+        num_examine=1,
+        **resolved_val_reward_kwargs,
+    )
+
+
 @hydra.main(config_path="config", config_name="ppo_trainer", version_base=None)
 def main(config):
     """Main entry point for PPO training with Hydra configuration management.
@@ -290,11 +331,12 @@ class TaskRunner:
 
         # Load the reward manager for training and validation.
         reward_fn = load_reward_manager(
-            config, tokenizer, num_examine=0, **config.reward_model.get("reward_kwargs", {})
+            config,
+            tokenizer,
+            num_examine=0,
+            **_reward_kwargs_to_dict(config.reward_model.get("reward_kwargs", {})),
         )
-        val_reward_fn = load_reward_manager(
-            config, tokenizer, num_examine=1, **config.reward_model.get("reward_kwargs", {})
-        )
+        val_reward_fn = build_val_reward_fn(config, tokenizer)
 
         resource_pool_manager = self.init_resource_pool_mgr(config)
 

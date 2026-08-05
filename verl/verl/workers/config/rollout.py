@@ -70,6 +70,11 @@ class AgentLoopConfig(BaseConfig):
     num_workers: int = 8
     default_agent_loop: str = "single_turn_agent"
     agent_loop_config_path: Optional[str] = None
+    # When false, the outer trainer computes the reward after rollout.  This
+    # is required when ``reward_model`` is a token-distillation teacher (OPD)
+    # or when a group-level reward manager such as ROPD must see the complete
+    # batch.  Keeping the default true preserves upstream VeRL behaviour.
+    compute_reward_in_agent_loop: bool = True
     custom_async_server: CustomAsyncServerConfig = field(default_factory=CustomAsyncServerConfig)
 
 
