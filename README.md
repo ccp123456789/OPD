@@ -1,266 +1,185 @@
-﻿<div align="center">
+﻿# LLM 后训练实验台：OPD · ROPD · SFT · GRPO · Agent RL
 
-# Rethinking On-Policy Distillation of Large Language Models:<br>Phenomenology, Mechanism, and Recipe
+在 **SkySQL Text-to-SQL** 任务上，用同一套数据与评测协议对比多种后训练路线：离线监督（SFT）、可验证奖励 RL（GRPO）、白盒 on-policy 蒸馏（OPD）、黑盒 rubric 蒸馏（ROPD），并支持 **单轮 direct** 与 **多轮 Agent（在线 SQL 执行 + observation）** 两种 rollout 协议。
 
-[![Paper](https://img.shields.io/badge/paper-A42C25?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2604.13016)  [![Github](https://img.shields.io/badge/OPD-000000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/thunlp/OPD)  [![Rethinking OPD](https://img.shields.io/badge/Rethinking--OPD-fcd022?style=for-the-badge&logo=huggingface&logoColor=000&labelColor)](https://huggingface.co/collections/lllyx/rethinking-opd)  [![Twitter](https://img.shields.io/badge/Twitter-%23000000.svg?style=for-the-badge&logo=x&logoColor=white)](https://x.com/HBX_hbx/status/2044464414829777354)
-
-</div>
-
-<div align="center" style="font-family: Arial, sans-serif;">
-  <p>
-    <a href="#news" style="text-decoration: none; font-weight: bold;">🎉 News</a> •
-    <a href="#overview" style="text-decoration: none; font-weight: bold;">📖 Overview</a> •
-    <a href="#getting-started" style="text-decoration: none; font-weight: bold;">✨ Getting Started</a>
-  </p>
-  <p>
-    <a href="#contact" style="text-decoration: none; font-weight: bold;">📨 Contact</a> •
-    <a href="#citation" style="text-decoration: none; font-weight: bold;">🎈 Citation</a> •
-    <a href="#star-history" style="text-decoration: none; font-weight: bold;">⭐ Star History</a>
-  </p>
-</div>
+> 详细操作手册见 [`experiments/text2sql/README.md`](experiments/text2sql/README.md)。  
+> 方法原理与公式见 [`POST_TRAINING_METHODS_GUIDE_ZH.md`](POST_TRAINING_METHODS_GUIDE_ZH.md)。  
+> 训练结束写实验报告见 [`AGENTS.md`](AGENTS.md)。
 
 ---
 
-## 🎉News
+## 能力一览
 
-- **[2026-05-27]** Our [paper](https://arxiv.org/pdf/2604.13016) has been accepted to ICML 2026 FoGen Workshop, see you in Seoul!
-- **[2026-05-26]** Our top-k OPD overlap diagnostics have been merged into [verl](https://github.com/verl-project/verl/pull/6469), adding `distillation/overlap_ratio` and `distillation/overlap_token_advantage` metrics following our token-level analysis.
-- **[2026-05-25]** Our insight on OPD has been adopted in [MiniCPM5-1B](https://github.com/OpenBMB/MiniCPM/tree/minicpm5#what-does-rl--opd-bring).
-- **[2026-04-15]** We investigate the dynamics and mechanisms of on-policy distillation (OPD) of LLMs, and propose practical strategies to recover failing OPD. Check it out: [Paper](https://arxiv.org/pdf/2604.13016).
+| 方法 | 配置键 | 训练骨架 | 信号来源 | Teacher / Judge |
+|------|--------|----------|----------|-----------------|
+| **Gold SFT** | `gold_sft` | LlamaFactory FSDP SFT | Gold SQL 逐 token CE | 无 |
+| **OPD** | `opd` | verl PPO + `token_reward_direct` | Top-k token 级 Teacher 概率 | 白盒 LM（需词表对齐） |
+| **ROPD** | `ropd` | verl GRPO + rubric reward | Teacher → Rubricator → Verifier | 文本 / API / 本地 vLLM |
+| **GRPO (exec)** | `grpo_exec` | verl GRPO | Safe SQLite 执行奖励 | 无 |
 
-## 📖Overview
+| 协议 | 配置键 | 说明 |
+|------|--------|------|
+| **Direct** | `direct_v1` | 单轮 `<solution>`，与历史结果兼容 |
+| **Agent RL** | `agent_v1` | 多轮 `<sql>` / `<observation>` / `<solution>`，训练时在线 AgentLoop |
 
-![1776212644959](figs/opd_teaser.png)
+SFT 当前仅支持 `direct_v1`（无专家多轮轨迹）；**GRPO / OPD / ROPD** 可同时选 `agent_v1`。
 
-On-policy distillation (OPD) has become a core technique in the post-training of large language models, yet its training dynamics remain poorly understood.
-This paper provides a systematic investigation of OPD dynamics and mechanisms.
-We first identify that two conditions govern whether OPD succeeds or fails: (i) the student and teacher should share compatible thinking patterns; and (ii) even with consistent thinking patterns and higher scores, the teacher must offer genuinely new capabilities beyond what the student has seen during training.
-We validate these findings through weak-to-strong reverse distillation, showing that same-family 1.5B and 7B teachers are distributionally indistinguishable from the student’s perspective.
-Probing into the token-level mechanism, we show that successful OPD is characterized by progressive alignment on high-probability tokens at student-visited states, a small shared token set that concentrates most of the probability mass (97\%--99\%).
-We further propose two practical strategies to recover failing OPD: off-policy cold start and teacher-aligned prompt selection.
-Finally, we show that OPD's apparent free lunch of dense token-level reward comes at a cost, raising the question of whether OPD can scale to long-horizon distillation.
-
-## ✨Getting Started
-
-### Environment Setup
-
-Our code is mainly based on [verl](https://github.com/verl-project/verl) (v0.7.0). To prepare the environment used for OPD and RL:
+统一入口（默认 **dry-run**，加 `--run` 才真正训练）：
 
 ```bash
-conda create -n verl python==3.12
+python experiments/text2sql/launch.py --method opd --budget smoke
+python experiments/text2sql/launch.py --protocol agent_v1 --method grpo_exec --budget smoke
+```
+
+---
+
+## 仓库结构
+
+```text
+.
+├── experiments/text2sql/   # 配置、launch、evaluate、实验 records
+├── algo/                   # ROPD 集成（teacher / rubric / verifier）
+├── verl/                   # 基于 verl 的 PPO/GRPO、text2sql reward、agent loop 改动
+├── LlamaFactory/           # Gold SFT 后端
+├── scripts/
+│   ├── data/               # SkySQL 下载与 parquet 派生
+│   └── text2sql/           # 环境检查、容器与常用启动脚本
+├── training/               # ROPD judge vLLM 等辅助脚本
+├── prompts/                # ROPD rubricator / verifier 模板
+├── runs/text2sql/          # 训练产物（已 gitignore，勿提交）
+└── data/skysql/            # 本地数据（已 gitignore，脚本生成）
+```
+
+---
+
+## 环境
+
+**RL / OPD / ROPD / GRPO（verl）**
+
+```bash
+conda create -n verl python=3.12
 conda activate verl
 cd verl/
 USE_MEGATRON=0 bash scripts/install_vllm_sglang_mcore.sh
-pip install math-verify
+pip install "openai>=2,<3" "pydantic>=2,<3" "python-dotenv>=1"   # ROPD
 ```
 
-And we use [LlamaFactory](https://github.com/hiyouga/LLaMA-Factory) (v0.9.5) for SFT training. To prepare the environment for SFT:
+**SFT（LlamaFactory）**
 
 ```bash
-conda create -n sft python==3.11
+conda create -n sft python=3.11
+conda activate sft
 cd LlamaFactory/
 pip install -e .
 pip install -r requirements/metrics.txt
 ```
 
-### Training
-
-#### OPD
-
-Use the following command to start on-policy distillation:
+GPU 自检（示例：8× RTX 5090）：
 
 ```bash
-bash on_policy_distillation.sh
+python scripts/text2sql/check_gpu_environment.py --min-gpus 8 --json-out runs/text2sql/environment.json
 ```
 
-<details>
-<summary><b>Key Parameters</b></summary>
+---
 
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| **Distillation Method** |||
-| `ADV_ESTIMATOR` | `token_reward_direct` | It can't be modified if you use OPD |
-| `ACTOR_MODEL_PATH` | — | Path to the student (policy) model to be trained |
-| `REWARD_MODEL_PATH` | — | Path to the teacher model that provides token-level reward signals |
-| **Generation Control** |||
-| `N_RESPONSES` | `4` | Number of rollout responses generated per prompt |
-| `MAX_PROMPT_LENGTH` | `1024` | Maximum token length for prompts |
-| `MAX_RESP_LENGTH` | `7168` | Maximum token length for responses during training |
-| `MAX_VAL_RESP_LENGTH` | `7168` | Maximum token length for responses during verl-side validation; we recommend setting it equal to `MAX_RESP_LENGTH` |
-| `trainer.test_freq` | `-1` | Disable in-training validation in verl v0.7.0 and evaluate checkpoints separately with `scripts/val/` |
-| **Top-K & Weighting Strategy** |||
-| `LOG_PROB_TOP_K` | `16` | Number of Top-K tokens retained when computing token-level rewards; setting to `0` falls back to sampled-token OPD |
-| `TOP_K_STRATEGY` | `only_stu` | Strategy for selecting the Top-K token set. Options: `only_stu` (select Top-K from the student, then query the teacher for corresponding log-probs), `only_tch` (select Top-K from the teacher), `intersection` (keep tokens appearing in both student and teacher Top-K), `union` (merge student and teacher Top-K), `union-intersection` (tokens in either Top-K but not both, i.e. symmetric difference) |
-| `REWARD_WEIGHT_MODE` | `student_p` | Weighting scheme for token rewards. `student_p`: weighted by student probability; `teacher_p`: weighted by teacher probability; `none`: no weighting |
+## 数据与模型（本地准备，不入库）
 
-</details>
+本仓库 **不提交** 大数据与训练权重（见 [`.gitignore`](.gitignore)）：
 
+- `data/skysql/`：SkySQL 与 SQLite 库 → `scripts/data/download_skysql.sh` 与 `prepare_skysql_*.py`
+- `datasets/`：上游 OPD 数学 parquet（若做数学实验需自行下载）
+- `runs/`：checkpoint、rollout、日志
 
-> [!IMPORTANT]
-> **Validation in verl v0.7.0.** We found that the built-in validation path in verl v0.7.0 can **substantially under-estimate** model performance, typically by 5--7 percentage points in our runs. This issue has been fixed in verl v0.8.0. For users reproducing our experiments with verl v0.7.0, we recommend setting `MAX_VAL_RESP_LENGTH=MAX_RESP_LENGTH` and disabling in-training validation with `trainer.test_freq=-1`, then running final validation separately with our evaluation scripts under `scripts/val/`. For the corresponding verl launch script, see [`verl_example/opd.sh`](verl_example/opd.sh). See our [detailed analysis](https://tsinghuanlp.feishu.cn/wiki/Gku5wP15yiDtr6k8B9DcVZ8Unfd) for more details. We thank [Pengyuan Wang, PhD](mailto:wangpy@lamda.nju.edu.cn) for bringing this issue to our attention.
-
-> [!NOTE]
-> You can use `scripts/infer/dedup_deepmath.py` to deduplicate DeepMath against DAPO-Math-17K and avoid data overlap, as the experiments shown in Section 5.2 in our paper.
-
-#### ROPD (Rubric-based On-policy Distillation)
-
-ROPD is available as an additional algorithm choice. Unlike the repository's
-token-logit OPD, ROPD only needs teacher text: it generates multiple on-policy
-student responses, induces a prompt-specific rubric from teacher/student
-contrasts, verifies every response against that rubric, and optimizes the
-normalized rubric reward with GRPO. The implementation under `algo/` is
-integrated from `ROPD_official`; its Apache-2.0 license is retained at
-`algo/ROPD_LICENSE`.
-
-Install the three ROPD runtime dependencies once:
+派生 Text-to-SQL 训练集：
 
 ```bash
-pip install "openai>=2,<3" "pydantic>=2,<3" "python-dotenv>=1"
+python scripts/data/prepare_skysql_direct.py    # direct_v1
+python scripts/data/prepare_skysql_agent.py     # agent_v1
 ```
 
-Configure and launch:
+OPD 启动前检查 Student / Teacher tokenizer 与长度：
 
 ```bash
-cp .env.ropd.example .env.ropd
-# Fill in the student/data paths and OpenAI-compatible judge endpoint.
-bash training/train_ropd.sh
+python scripts/text2sql/check_model_compatibility.py \
+  --student /path/to/student --teacher /path/to/teacher \
+  --data data/skysql/direct_v1/train.parquet
 ```
 
-Hydra overrides can be appended directly:
+---
+
+## 快速开始
+
+**1. Dry-run（只写 `resolved.yaml` / `command.json`）**
 
 ```bash
-bash training/train_ropd.sh \
-  trainer.n_gpus_per_node=8 \
-  data.train_batch_size=32 \
-  actor_rollout_ref.rollout.n=8 \
-  trainer.total_training_steps=100
+python experiments/text2sql/launch.py --method gold_sft --budget smoke
+python experiments/text2sql/launch.py --method opd --budget smoke
+python experiments/text2sql/launch.py --method ropd --budget smoke
+python experiments/text2sql/launch.py --method grpo_exec --budget smoke
 ```
 
-The default uses an online OpenAI-compatible teacher, rubricator, and verifier.
-To reuse an official-format offline teacher index, set
-`ROPD_TEACHER_PROVIDER=offline_index` and `ROPD_TEACHER_INDEX_PATH`; each
-dataset row must then have a stable, unique `extra_info.index`. To serve the
-online roles locally, set `ROPD_JUDGE_PROFILE=local_vllm` and start
-`bash training/launch_ropd_judge_vllm.sh`.
-
-Algorithm selection is therefore explicit:
-
-| Algorithm | Entry point | Teacher access |
-|---|---|---|
-| Token-level OPD | `bash on_policy_distillation.sh` | Teacher logits |
-| ROPD | `bash training/train_ropd.sh` | Teacher text / API |
-| GRPO | `bash grpo.sh` | No teacher |
-
-#### SFT
-
-Use `scripts/infer/vllm_rollout.py` to rollout teacher responses that will later be used for student SFT.
-
-<details>
-<summary><b>Key Parameters</b></summary>
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `--input-parquet` | required | Path to the parquet file that provides prompts for teacher rollout |
-| `--model-path` | required | Path to the teacher model checkpoint used to generate responses |
-| `--gpu-ids` | `0,1,2,3,4,5,6,7` | Comma-separated GPU IDs used for multiprocessing rollout |
-| `--enable-thinking` | `false` | Whether to enable the model's thinking template when formatting prompts |
-| `--enable-rejection-sampling` | `true` | Whether to reject invalid outputs and retry generation |
-| `--max-attempts-per-rollout` | `3` | Maximum number of retries for each rollout slot when rejection sampling is enabled |
-
-</details>
-
-Below is an example command for generating teacher responses with `Qwen3-4B (Non-thinking)`:
+**2. Smoke（2 step，验证四条链路）**
 
 ```bash
-python scripts/infer/vllm_rollout.py \
-  --input-parquet datasets/OpenThoughts3-1.2M-math.parquet \
-  --model-path model/Qwen3-4B \
-  --gpu-ids 0,1,2,3,4,5,6,7 \
-  --enable-thinking false \
-  --enable-rejection-sampling true \
-  --max-attempts-per-rollout 3
+python experiments/text2sql/launch.py --method grpo_exec --budget smoke --run \
+  model.student.path=/models/Qwen/Qwen2.5-Coder-7B-Instruct model.student.source=local
 ```
 
-After the rollout finishes, use the generated teacher responses for student SFT. An example SFT training command is:
+**3. 主预算**
 
 ```bash
-llamafactory-cli train LlamaFactory/examples/train_full/qwen3_base_full_sft.yaml
+python experiments/text2sql/launch.py --method opd --budget main --run \
+  model.student.path=/models/... model.student.source=local \
+  model.teacher.path=/models/... model.teacher.source=local
 ```
 
-The SFT dataset used by this config is released as [OpenThought3-Qwen3-4B](https://huggingface.co/datasets/lllyx/OpenThought3-Qwen3-4B), a math reasoning supervised fine-tuning dataset generated by `Qwen3-4B (Non-thinking)` from math-domain prompts selected from `OpenThoughts3-1.2M`.
-
-We release the resulting SFT checkpoint [Qwen3-1.7B-SFT](https://huggingface.co/lllyx/Qwen3-1.7B-SFT), which is obtained by supervised fine-tuning from `Qwen3-1.7B-Base`.
-
-#### RL (GRPO)
-
-We use GRPO as the RL algorithm. To enable RL, set `ADV_ESTIMATOR=grpo` and `LOG_PROB_TOP_K=0`. A reference script `grpo.sh` is provided.
-
-We release the resulting RL checkpoint [Qwen3-4B-Base-GRPO](https://huggingface.co/lllyx/Qwen3-4B-Base-GRPO), which is obtained by zero RL from `Qwen3-4B-Base`.
-
-> [!IMPORTANT]
-> **Non-thinking Models:** When training a non-thinking model (e.g., `Qwen3-1.7B (Non-thinking)`) using OPD or RL, you must add `+data.apply_chat_template_kwargs.enable_thinking=False` to the training script.
-
-### Text-to-SQL: SFT vs. OPD vs. ROPD vs. GRPO
-
-This workspace also contains a complete SkySQL/Spider comparison pipeline for
-the four methods, including portable data derivation, safe SQLite execution
-reward, RTX 5090 x8 launch profiles, greedy evaluation, checkpoint selection,
-and result-table generation. Start with
-[`experiments/text2sql/README.md`](experiments/text2sql/README.md). The launcher
-is dry-run by default and does not download model weights.
-
-### Validation
-
-We reuse the evaluation pipeline from [JustRL](https://github.com/thunlp/JustRL).
-
-**Generation (Optional)**
+**4. 离线评测（greedy Safe-EX）**
 
 ```bash
-cd scripts/val/eval
-python gen_vllm.py
+python experiments/text2sql/evaluate.py run \
+  --protocol direct_v1 --model <HF-checkpoint> --splits dev --output-dir runs/text2sql/eval
 ```
 
-Before running generation, set `MODEL_NAMES` in `gen_vllm.py` to the checkpoint(s) you want to evaluate. And set appropriate `available_workers`.
+ROPD 环境变量模板： [`.env.ropd.example`](.env.ropd.example)（复制为 `.env.ropd`，勿提交）。
 
-**Grading**
+---
+
+## 实验记录
+
+每次 smoke / main 训练结束或中断后，在 [`experiments/text2sql/records/`](experiments/text2sql/records/) 写 Markdown 报告并更新 [`INDEX.md`](experiments/text2sql/records/INDEX.md)。规范见 [`AGENTS.md`](AGENTS.md)。
+
+---
+
+## 推荐 GitHub 仓库名
+
+当前远程若仍叫 `OPD`，容易与 [thunlp/OPD](https://github.com/thunlp/OPD) 混淆。可按侧重点改名，例如：
+
+| 名称 | 侧重 |
+|------|------|
+| `opd-ropd-text2sql-posttrain` | 方法 + 任务，最直观 |
+| `text2sql-agent-posttrain` | 强调 Agent 多轮 RL |
+| `skysql-posttrain-lab` | 强调数据集 |
+
+**GitHub 网页**：Settings → General → Repository name → Rename。  
+**本地**：
 
 ```bash
-cd scripts/val/eval
-python grade.py
+git remote set-url origin https://github.com/<你的用户名>/<新仓库名>.git
 ```
 
-The grading script processes all JSONL files in the output directory and generates grading_results.json. If needed, you can enable the LLM-based verifier with:
+---
 
-```bash
-python grade.py --enable_model_verifier
-```
+## 上游与许可
 
-*All experiments were conducted on 8 x NVIDIA A800 80GB GPUs.*
+- 本工程在 [THUNLP OPD](https://github.com/thunlp/OPD) 与 [verl](https://github.com/verl-project/verl) 之上扩展 Text-to-SQL / Agent / ROPD 实验；数学 OPD 原论文与脚本说明见上游仓库。
+- `algo/` 中 ROPD 相关代码保留 [`algo/ROPD_LICENSE`](algo/ROPD_LICENSE)（Apache-2.0）。
 
-## 📨Contact
+---
 
-- Bingxiang He: hebx24@mails.tsinghua.edu.cn
-- Ning Ding: dingning@mail.tsinghua.edu.cn
+## 文档索引
 
-## 🎈Citation
-
-If you find this work helpful, please cite us:
-
-```bibtex
-@article{li2026rethinking,
-  title={Rethinking on-policy distillation of large language models: Phenomenology, mechanism, and recipe},
-  author={Li, Yaxuan and Zuo, Yuxin and He, Bingxiang and Zhang, Jinqian and Xiao, Chaojun and Qian, Cheng and Yu, Tianyu and Gao, Huan-ang and Yang, Wenkai and Liu, Zhiyuan and others},
-  journal={arXiv preprint arXiv:2604.13016},
-  year={2026}
-}
-```
-
-## ⭐Star History
-
-<a href="https://www.star-history.com/#thunlp/OPD&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=thunlp/OPD&type=date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=thunlp/OPD&type=date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=thunlp/OPD&type=date" />
-  </picture>
-</a>
+| 文档 | 内容 |
+|------|------|
+| [`experiments/text2sql/README.md`](experiments/text2sql/README.md) | 数据划分、budget、reward、评测与对比 |
+| [`POST_TRAINING_METHODS_GUIDE_ZH.md`](POST_TRAINING_METHODS_GUIDE_ZH.md) | SFT / GRPO / OPD / ROPD 技术说明 |
+| [`AGENTS.md`](AGENTS.md) | 实验报告与目录约定 |
